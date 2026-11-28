@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.TechLauncher" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#FF04060C</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Activity</item>
+    </style>
+</resources>
