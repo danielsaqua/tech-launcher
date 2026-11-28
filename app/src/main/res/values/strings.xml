@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Tech Launcher</string>
+    <string name="keymap_label">Tech Launcher: botões do controle</string>
+    <string name="keymap_description">Permite mudar o que os botões do controle remoto fazem (Netflix, YouTube e outros). Não lê o conteúdo da tela.</string>
 </resources>

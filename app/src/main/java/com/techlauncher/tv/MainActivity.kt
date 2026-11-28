@@ -82,6 +82,7 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
         TechBackground(state.accent)
         when (state.screen) {
             Screen.REPLACE_FAVORITE -> ReplaceFavoriteScreen(state)
+            Screen.REMOTE -> RemotePanel(state)
             Screen.HOME -> HomeScreen(state, weather)
             Screen.ALL_APPS -> AllAppsScreen(state)
             Screen.OPTIMIZE -> OptimizePanel(state)

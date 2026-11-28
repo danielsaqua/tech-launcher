@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
-enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE }
+enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE }
 
 val ACCENTS = listOf(
     Color(0xFF4FD1FF), // ciano
@@ -45,6 +45,15 @@ class Prefs(ctx: Context) {
     var warmLevel: Int
         get() = sp.getInt("warm", 0)
         set(v) = sp.edit().putInt("warm", v).apply()
+    var lastDim: Int
+        get() = sp.getInt("last_dim", 0)
+        set(v) = sp.edit().putInt("last_dim", v).apply()
+    var lastWarm: Int
+        get() = sp.getInt("last_warm", 0)
+        set(v) = sp.edit().putInt("last_warm", v).apply()
+    var keyMaps: String
+        get() = sp.getString("keymaps", "{}")!!
+        set(v) = sp.edit().putString("keymaps", v).apply()
 }
 
 class UiState(val prefs: Prefs) {

@@ -12,8 +12,8 @@ android {
         applicationId = "com.techlauncher.tv"
         minSdk = 28
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {

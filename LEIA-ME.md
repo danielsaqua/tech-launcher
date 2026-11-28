@@ -97,3 +97,18 @@ Desativar um app que você não usa (reversível com `pm enable NOME`):
 adb shell pm disable-user --user 0 NOME.DO.PACOTE
 ```
 Não desative pacotes que você não reconhece: alguns são necessários para o sistema funcionar.
+
+## Mapear os botões do controle (versão 1.3+)
+
+1. No app de ADB (que já roda dentro da TV, sem `adb shell`), rode um de cada vez:
+   ```
+   settings put secure enabled_accessibility_services com.techlauncher.tv/com.techlauncher.tv.KeyMapService
+   settings put secure accessibility_enabled 1
+   ```
+2. No launcher: **Ajustes → Mapear botões do controle → + Mapear novo botão**, aperte o botão no controle
+   e escolha a ação para o **toque rápido** e para **segurar**.
+
+Para desligar o mapeamento de vez:
+```
+settings put secure enabled_accessibility_services ""
+```

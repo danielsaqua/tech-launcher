@@ -241,6 +241,11 @@ fun SettingsPanel(state: UiState) {
         TvButton("Editar favoritos", accent, Modifier.focusRequester(first)) { state.screen = Screen.ALL_APPS }
 
         Line()
+        T("Controle remoto", 15, weight = FontWeight.Medium)
+        T("Mude o que os botões Netflix, YouTube e outros fazem.", 12, MUTED)
+        TvButton("Mapear botões do controle", accent) { state.screen = Screen.REMOTE }
+
+        Line()
         T("Cor de destaque", 15, weight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ACCENTS.forEachIndexed { i, c ->
@@ -281,6 +286,6 @@ fun SettingsPanel(state: UiState) {
         )
         T("Para voltar ao original, rode os mesmos comandos trocando \"disable-user --user 0\" por \"enable\".", 12, MUTED)
         TvButton("Configurações do Android", accent) { Optimizer.openSettings(ctx, Settings.ACTION_SETTINGS) }
-        T("Tech Launcher 1.2", 10, Color.White.copy(alpha = 0.45f))
+        T("Tech Launcher 1.3", 10, Color.White.copy(alpha = 0.45f))
     }
 }
