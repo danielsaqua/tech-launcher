@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
-enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS }
+enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE }
 
 val ACCENTS = listOf(
     Color(0xFF4FD1FF), // ciano
@@ -70,6 +70,15 @@ class UiState(val prefs: Prefs) {
     fun toggleFavorite(pkg: String) {
         updateFavorites(if (pkg in favorites) favorites - pkg else favorites + pkg)
     }
+
+    /** Favorito que está sendo trocado (segurar OK 2 s no bloco). */
+    var replacing by mutableStateOf<String?>(null)
+
+    fun replaceFavorite(old: String, new: String) {
+        updateFavorites(favorites.map { if (it == old) new else it }.distinct())
+    }
+    fun removeFavorite(pkg: String) { updateFavorites(favorites - pkg) }
+    fun startReplacing(pkg: String) { replacing = pkg; screen = Screen.REPLACE_FAVORITE }
     fun updateCity(v: String) { city = v; prefs.city = v }
     fun updateLightMode(v: Boolean) { lightMode = v; prefs.lightMode = v }
     fun updateAccent(v: Int) { accentIndex = v; prefs.accentIndex = v }

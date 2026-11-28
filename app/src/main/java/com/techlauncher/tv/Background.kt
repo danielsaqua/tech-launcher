@@ -1,12 +1,5 @@
 package com.techlauncher.tv
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -41,23 +34,10 @@ private val FLOOR_X = listOf(-1200f, -600f, -120f, 300f, 660f, 960f, 1260f, 1620
 private val FLOOR_Y = listOf(712f, 742f, 784f, 842f, 924f, 1040f)
 private val PURPLE = Color(0xFF7A3CFF)
 
+/** Fundo tecnológico estático: desenhado uma vez, sem animação (mais leve). */
 @Composable
-fun TechBackground(accent: Color, animate: Boolean) {
-    if (animate) {
-        val t = rememberInfiniteTransition(label = "bg")
-        val flow = t.animateFloat(
-            0f, 1f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "flow"
-        )
-        val breathe = t.animateFloat(
-            0.55f, 1f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breathe"
-        )
-        val drift = t.animateFloat(
-            -1f, 1f, infiniteRepeatable(tween(7000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift"
-        )
-        BackgroundCanvas(accent, { flow.value }, { breathe.value }, { drift.value })
-    } else {
-        BackgroundCanvas(accent, { 0.3f }, { 0.8f }, { 0f })
-    }
+fun TechBackground(accent: Color) {
+    BackgroundCanvas(accent, { 0.3f }, { 0.8f }, { 0f })
 }
 
 @Composable

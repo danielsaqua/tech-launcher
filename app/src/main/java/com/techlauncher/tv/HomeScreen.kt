@@ -76,11 +76,6 @@ fun HomeScreen(state: UiState, weather: Weather?) {
 
         Spacer(Modifier.weight(1f))
 
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            T("Favoritos", 17, weight = FontWeight.Medium)
-            T("edite em Todos os apps", 10, Color.White.copy(alpha = 0.55f))
-        }
-        Spacer(Modifier.height(6.dp))
         if (favApps.isEmpty()) {
             T(
                 if (state.apps.isEmpty()) "Carregando apps…" else "Nenhum favorito ainda. Abra Todos os apps → Editar favoritos.",
@@ -97,6 +92,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 FavoriteTile(
                     app, accent,
                     if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                    onLongPress = { state.startReplacing(app.pkg) },
                 ) { AppRepository.launch(ctx, app.pkg) }
             }
         }
@@ -111,6 +107,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 .border(1.dp, accent.copy(alpha = 0.18f), dockShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             dockApps.forEach { app ->
                 DockItem(app.label, accent, { AppRepository.launch(ctx, app.pkg) }) {

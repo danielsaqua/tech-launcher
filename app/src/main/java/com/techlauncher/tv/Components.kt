@@ -1,6 +1,8 @@
 package com.techlauncher.tv
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -35,6 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -137,14 +145,31 @@ fun PillButton(label: String, accent: Color, onClick: () -> Unit, icon: @Composa
     }
 }
 
-/** Bloco grande dos favoritos: cresce e brilha quando focado. */
+/**
+ * Bloco grande dos favoritos: cresce e brilha quando focado.
+ * OK rápido abre o app; segurar OK por 2 segundos chama onLongPress (trocar favorito).
+ */
 @Composable
-fun FavoriteTile(app: AppEntry, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+fun FavoriteTile(
+    app: AppEntry,
+    accent: Color,
+    modifier: Modifier,
+    onLongPress: () -> Unit,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
+    var holding by remember { mutableStateOf(false) }
+    var fired by remember { mutableStateOf(false) }
     val anim = tween<androidx.compose.ui.unit.Dp>(320, easing = FastOutSlowInEasing)
     val w by animateDpAsState(if (focused) 165.dp else 124.dp, anim, label = "w")
     val h by animateDpAsState(if (focused) 103.dp else 78.dp, anim, label = "h")
     val tileAlpha by animateFloatAsState(if (focused) 1f else 0.82f, tween(320), label = "a")
+    // barra que enche durante os 2 segundos segurando OK
+    val holdProgress by animateFloatAsState(
+        if (holding) 1f else 0f,
+        if (holding) tween(LONG_PRESS_MS.toInt(), easing = LinearEasing) else tween(150),
+        label = "hold",
+    )
     val shape = RoundedCornerShape(15.dp)
     Box(
         modifier
@@ -154,7 +179,34 @@ fun FavoriteTile(app: AppEntry, accent: Color, modifier: Modifier, onClick: () -
             .background(Brush.linearGradient(listOf(Color(0xFF16233D), Color(0xFF0A1020))))
             .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.16f), shape)
             .graphicsLayer { alpha = tileAlpha }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused) { holding = false; fired = false }
+            }
+            .onPreviewKeyEvent { ev ->
+                if (!isOkKey(ev.key)) return@onPreviewKeyEvent false
+                val native = ev.nativeKeyEvent
+                val held = native.eventTime - native.downTime
+                when (ev.type) {
+                    KeyEventType.KeyDown -> {
+                        if (native.repeatCount == 0) { holding = true; fired = false }
+                        if (!fired && held >= LONG_PRESS_MS) {
+                            fired = true
+                            holding = false
+                            onLongPress()
+                        }
+                    }
+                    KeyEventType.KeyUp -> {
+                        val wasFired = fired
+                        holding = false
+                        fired = false
+                        if (!wasFired) {
+                            if (held >= LONG_PRESS_MS) onLongPress() else onClick()
+                        }
+                    }
+                }
+                true
+            }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
     ) {
         val banner = app.banner
@@ -169,34 +221,61 @@ fun FavoriteTile(app: AppEntry, accent: Color, modifier: Modifier, onClick: () -
                 T(app.label, 15, weight = FontWeight.SemiBold, maxLines = 1)
             }
         }
+        if (holdProgress > 0.15f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                T("Trocar favorito…", 13, weight = FontWeight.SemiBold)
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(holdProgress)
+                    .height(5.dp)
+                    .background(accent)
+            )
+        }
     }
 }
 
-/** Ícone da barra inferior: salta um pouco quando focado. */
+private const val LONG_PRESS_MS = 2000L
+
+private fun isOkKey(key: Key): Boolean =
+    key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
+
+/** Ícone da barra inferior: quando focado vira uma pílula com o nome do app legível. */
 @Composable
 fun DockItem(label: String, accent: Color, onClick: () -> Unit, icon: @Composable () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.14f else 1f, spring(dampingRatio = 0.55f, stiffness = 450f), label = "dock")
-    val shape = RoundedCornerShape(13.dp)
-    Column(
+    val shape = RoundedCornerShape(14.dp)
+    Row(
         Modifier
-            .width(64.dp)
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .graphicsLayer { scaleX = scale; scaleY = scale; translationY = if (focused) -6f else 0f }
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 500f))
+            .clip(shape)
+            .background(if (focused) accent.copy(alpha = 0.28f) else Color.Transparent)
+            .border(2.dp, if (focused) Color.White else Color.Transparent, shape)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             Modifier
                 .size(42.dp)
-                .clip(shape)
-                .background(if (focused) accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f))
-                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.12f), shape),
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) { icon() }
-        T(label, 10, Color.White.copy(alpha = 0.9f), maxLines = 1)
+        if (focused) {
+            T(
+                label, 16, Color.White, FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.padding(end = 8.dp).widthIn(max = 200.dp),
+            )
+        }
     }
 }
 

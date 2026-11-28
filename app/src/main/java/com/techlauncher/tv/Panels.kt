@@ -156,16 +156,6 @@ fun OptimizePanel(state: UiState) {
             )
         }
 
-        Line()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("Modo leve do launcher", 15, weight = FontWeight.Medium)
-                T("Fundo parado: usa menos processamento e deixa a tela mais leve.", 12, MUTED)
-            }
-            TvButton(if (state.lightMode) "Ligado" else "Desligado", accent, selected = state.lightMode) {
-                state.updateLightMode(!state.lightMode)
-            }
-        }
 
         Line()
         T("Atalhos do sistema", 15, weight = FontWeight.Medium)
@@ -277,16 +267,6 @@ fun SettingsPanel(state: UiState) {
             TvButton("Salvar", accent) { state.updateCity(cityText.trim().ifEmpty { "São Paulo" }) }
         }
 
-        Line()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T("Modo leve", 15, weight = FontWeight.Medium)
-                T("Desliga as animações do fundo.", 12, MUTED)
-            }
-            TvButton(if (state.lightMode) "Ligado" else "Desligado", accent, selected = state.lightMode) {
-                state.updateLightMode(!state.lightMode)
-            }
-        }
 
         Line()
         T("Usar como tela inicial padrão", 15, weight = FontWeight.Medium)
@@ -301,6 +281,6 @@ fun SettingsPanel(state: UiState) {
         )
         T("Para voltar ao original, rode os mesmos comandos trocando \"disable-user --user 0\" por \"enable\".", 12, MUTED)
         TvButton("Configurações do Android", accent) { Optimizer.openSettings(ctx, Settings.ACTION_SETTINGS) }
-        T("Tech Launcher 1.0", 10, Color.White.copy(alpha = 0.45f))
+        T("Tech Launcher 1.1", 10, Color.White.copy(alpha = 0.45f))
     }
 }

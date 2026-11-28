@@ -79,8 +79,9 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
     BackHandler(enabled = true) { state.screen = Screen.HOME }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF04060C))) {
-        TechBackground(state.accent, animate = !state.lightMode)
+        TechBackground(state.accent)
         when (state.screen) {
+            Screen.REPLACE_FAVORITE -> ReplaceFavoriteScreen(state)
             Screen.HOME -> HomeScreen(state, weather)
             Screen.ALL_APPS -> AllAppsScreen(state)
             Screen.OPTIMIZE -> OptimizePanel(state)

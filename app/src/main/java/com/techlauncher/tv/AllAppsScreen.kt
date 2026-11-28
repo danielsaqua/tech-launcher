@@ -161,3 +161,75 @@ private fun AppCard(
         T(app.label, 11, Color.White.copy(alpha = 0.85f), maxLines = 1)
     }
 }
+
+/** Aberta ao segurar OK por 2 segundos num favorito: escolhe o app que entra no lugar. */
+@Composable
+fun ReplaceFavoriteScreen(state: UiState) {
+    val accent = state.accent
+    val oldPkg = state.replacing
+    val oldApp = state.apps.firstOrNull { it.pkg == oldPkg }
+    val candidates = state.apps.filter { it.pkg !in state.favorites }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(150)
+        runCatching { first.requestFocus() }
+    }
+    fun done() {
+        state.replacing = null
+        state.screen = Screen.HOME
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0x8804060C))
+            .padding(horizontal = 48.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                T("Trocar favorito", 26, weight = FontWeight.SemiBold)
+                T(
+                    "Escolha o app que vai entrar no lugar de ${oldApp?.label ?: "este favorito"}",
+                    13, accent,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (oldPkg != null) {
+                    TvButton("Remover dos favoritos", accent) {
+                        state.removeFavorite(oldPkg)
+                        done()
+                    }
+                }
+                TvButton("Cancelar", accent) { done() }
+            }
+        }
+        if (candidates.isEmpty()) {
+            T("Todos os apps já estão nos favoritos.", 14, Color.White.copy(alpha = 0.7f))
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(6),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            itemsIndexed(candidates, key = { _, a -> a.pkg }) { i, app ->
+                AppCard(
+                    app = app,
+                    accent = accent,
+                    isFav = false,
+                    edit = false,
+                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                ) {
+                    if (oldPkg != null) state.replaceFavorite(oldPkg, app.pkg)
+                    done()
+                }
+            }
+        }
+    }
+}

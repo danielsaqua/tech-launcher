@@ -12,15 +12,24 @@ android {
         applicationId = "com.techlauncher.tv"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    signingConfigs {
+        create("fixa") {
+            // Chave fixa: cada novo APK instala por cima do anterior
+            storeFile = file("techlauncher.keystore")
+            storePassword = "techlauncher"
+            keyAlias = "techlauncher"
+            keyPassword = "techlauncher"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Assinado com a chave de debug para poder instalar direto na TV
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fixa")
         }
     }
 
