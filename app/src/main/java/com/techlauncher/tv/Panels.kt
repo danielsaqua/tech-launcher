@@ -281,6 +281,6 @@ fun SettingsPanel(state: UiState) {
         )
         T("Para voltar ao original, rode os mesmos comandos trocando \"disable-user --user 0\" por \"enable\".", 12, MUTED)
         TvButton("Configurações do Android", accent) { Optimizer.openSettings(ctx, Settings.ACTION_SETTINGS) }
-        T("Tech Launcher 1.1", 10, Color.White.copy(alpha = 0.45f))
+        T("Tech Launcher 1.2", 10, Color.White.copy(alpha = 0.45f))
     }
 }

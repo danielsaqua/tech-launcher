@@ -159,7 +159,7 @@ fun FavoriteTile(
 ) {
     var focused by remember { mutableStateOf(false) }
     var holding by remember { mutableStateOf(false) }
-    var fired by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
     val anim = tween<androidx.compose.ui.unit.Dp>(320, easing = FastOutSlowInEasing)
     val w by animateDpAsState(if (focused) 165.dp else 124.dp, anim, label = "w")
     val h by animateDpAsState(if (focused) 103.dp else 78.dp, anim, label = "h")
@@ -181,7 +181,7 @@ fun FavoriteTile(
             .graphicsLayer { alpha = tileAlpha }
             .onFocusChanged {
                 focused = it.isFocused
-                if (!it.isFocused) { holding = false; fired = false }
+                if (!it.isFocused) { holding = false; ready = false }
             }
             .onPreviewKeyEvent { ev ->
                 if (!isOkKey(ev.key)) return@onPreviewKeyEvent false
@@ -189,20 +189,16 @@ fun FavoriteTile(
                 val held = native.eventTime - native.downTime
                 when (ev.type) {
                     KeyEventType.KeyDown -> {
-                        if (native.repeatCount == 0) { holding = true; fired = false }
-                        if (!fired && held >= LONG_PRESS_MS) {
-                            fired = true
-                            holding = false
-                            onLongPress()
-                        }
+                        if (native.repeatCount == 0) { holding = true; ready = false }
+                        // Passou dos 2 s: só avisa. A troca acontece quando soltar o botão,
+                        // para o "soltar" não cair no primeiro app da próxima tela.
+                        if (held >= LONG_PRESS_MS) ready = true
                     }
                     KeyEventType.KeyUp -> {
-                        val wasFired = fired
+                        val longPress = ready || held >= LONG_PRESS_MS
                         holding = false
-                        fired = false
-                        if (!wasFired) {
-                            if (held >= LONG_PRESS_MS) onLongPress() else onClick()
-                        }
+                        ready = false
+                        if (longPress) onLongPress() else onClick()
                     }
                 }
                 true
@@ -221,14 +217,14 @@ fun FavoriteTile(
                 T(app.label, 15, weight = FontWeight.SemiBold, maxLines = 1)
             }
         }
-        if (holdProgress > 0.15f) {
+        if (holdProgress > 0.15f || ready) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                T("Trocar favorito…", 13, weight = FontWeight.SemiBold)
+                T(if (ready) "Solte para trocar" else "Trocar favorito…", 13, weight = FontWeight.SemiBold)
             }
             Box(
                 Modifier
