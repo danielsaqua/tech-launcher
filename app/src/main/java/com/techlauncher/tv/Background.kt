@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
@@ -50,6 +51,7 @@ private fun BackgroundCanvas(
     Spacer(
         Modifier
             .fillMaxSize()
+            .graphicsLayer()
             .drawWithCache {
                 val sx = size.width / 1920f
                 val sy = size.height / 1080f

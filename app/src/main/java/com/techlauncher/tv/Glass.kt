@@ -95,7 +95,7 @@ fun GlassWeatherCard(w: Weather?) {
         Modifier
             .width(290.dp)
             .height(120.dp)
-            .shadow(18.dp, shape, ambientColor = GLOW, spotColor = GLOW)
+            .softGlow(GLOW, 19.dp, spread = 14.dp) { 0.7f }
             .clip(shape)
             .background(glassBrush())
             .border(1.dp, GLASS_BORDER, shape)
@@ -135,7 +135,7 @@ fun AnalogClock(clockSize: Dp, accent: Color) {
     Box(
         Modifier
             .size(clockSize)
-            .shadow(20.dp, CircleShape, ambientColor = GLOW, spotColor = GLOW)
+            .softGlow(GLOW, clockSize / 2, spread = 14.dp) { 0.8f }
             .clip(CircleShape)
             .background(Brush.radialGradient(listOf(Color(0x47FFF0D7), Color(0x405A3214))))
             .border(1.5.dp, Color(0xB3FFD6A0), CircleShape)
@@ -193,6 +193,7 @@ fun DateBlock() {
 
 /**
  * Bloco de vidro tingido com a cor do app. OK rápido abre; segurar OK 2 s abre "editar favorito".
+ * O tamanho no layout é fixo: o foco só aumenta o zoom do desenho (sem recalcular a tela).
  */
 @Composable
 fun GlassFavoriteTile(
@@ -206,99 +207,97 @@ fun GlassFavoriteTile(
     var focused by remember { mutableStateOf(false) }
     var holding by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
-    val anim = tween<Dp>(320, easing = FastOutSlowInEasing)
-    val w by animateDpAsState(
-        if (small) (if (focused) 104.dp else 94.dp) else (if (focused) 140.dp else 125.dp), anim, label = "w",
-    )
-    val h by animateDpAsState(
-        if (small) (if (focused) 76.dp else 68.dp) else (if (focused) 103.dp else 91.dp), anim, label = "h",
+    val focusAnim = animateFloatAsState(
+        if (focused) 1f else 0f,
+        spring(dampingRatio = 0.78f, stiffness = 420f),
+        label = "focus",
     )
     val holdProgress by animateFloatAsState(
         if (holding) 1f else 0f,
         if (holding) tween(2000, easing = LinearEasing) else tween(150),
         label = "hold",
     )
-    val shape = RoundedCornerShape(if (small) 12.dp else 15.dp)
+    val w = if (small) 94.dp else 125.dp
+    val h = if (small) 68.dp else 91.dp
+    val zoom = if (small) 0.1f else 0.12f
+    val corner = if (small) 12.dp else 15.dp
+    val shape = RoundedCornerShape(corner)
     val top = app.tint.copy(alpha = 0.72f)
     val bottom = lerp(app.tint, Color.Black, 0.6f).copy(alpha = 0.5f)
+    val glass = remember(app.tint) { Brush.linearGradient(listOf(top, bottom)) }
     Box(Modifier.zIndex(if (focused) 2f else 0f)) {
-    Box(
-        modifier
-            .size(w, h)
-            .shadow(if (focused) 26.dp else 8.dp, shape, ambientColor = if (focused) accent else Color.Black, spotColor = if (focused) accent else Color.Black)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(top, bottom)))
-            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = 0.28f), shape)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (!it.isFocused) { holding = false; ready = false }
-            }
-            .onPreviewKeyEvent { ev ->
-                val k = ev.key
-                if (k != Key.DirectionCenter && k != Key.Enter && k != Key.NumPadEnter) return@onPreviewKeyEvent false
-                val native = ev.nativeKeyEvent
-                val held = native.eventTime - native.downTime
-                when (ev.type) {
-                    KeyEventType.KeyDown -> {
-                        if (native.repeatCount == 0) { holding = true; ready = false }
-                        if (held >= 2000L) ready = true
-                    }
-                    KeyEventType.KeyUp -> {
-                        val longPress = ready || held >= 2000L
-                        holding = false
-                        ready = false
-                        if (longPress) onLongPress() else onClick()
-                    }
+        Box(
+            modifier
+                .size(w, h)
+                .graphicsLayer {
+                    val f = focusAnim.value
+                    scaleX = 1f + zoom * f
+                    scaleY = 1f + zoom * f
                 }
-                true
+                .softGlow(accent, corner, spread = 14.dp) { focusAnim.value }
+                .clip(shape)
+                .background(glass)
+                .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = 0.28f), shape)
+                .onFocusChanged {
+                    focused = it.isFocused
+                    if (!it.isFocused) { holding = false; ready = false }
+                }
+                .onPreviewKeyEvent { ev ->
+                    val k = ev.key
+                    if (k != Key.DirectionCenter && k != Key.Enter && k != Key.NumPadEnter) return@onPreviewKeyEvent false
+                    val native = ev.nativeKeyEvent
+                    val held = native.eventTime - native.downTime
+                    when (ev.type) {
+                        KeyEventType.KeyDown -> {
+                            if (native.repeatCount == 0) { holding = true; ready = false }
+                            if (held >= 2000L) ready = true
+                        }
+                        KeyEventType.KeyUp -> {
+                            val longPress = ready || held >= 2000L
+                            holding = false
+                            ready = false
+                            if (longPress) onLongPress() else onClick()
+                        }
+                    }
+                    true
+                }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            val banner = app.banner
+            if (!small && banner != null) {
+                // arte de TV do app (logo) ocupando o bloco todo
+                Image(bitmap = banner, contentDescription = app.label, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else if (!small) {
+                Image(
+                    bitmap = app.icon, contentDescription = app.label,
+                    modifier = Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit,
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(28.dp))
+                    T(app.label, 11, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
+                }
             }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        // brilho interno do vidro
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = if (focused) 0.18f else 0.1f), Color.Transparent), endY = 120f)
-            )
-        )
-        val banner = app.banner
-        if (!small && banner != null) {
-            // arte de TV do app (logo) ocupando o bloco todo
-            Image(bitmap = banner, contentDescription = app.label, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else if (!small) {
-            // sem arte de TV: o ícone grande ocupa o bloco
-            Image(
-                bitmap = app.icon, contentDescription = app.label,
-                modifier = Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit,
-            )
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (focused) 32.dp else 28.dp))
-                T(app.label, 11, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
+            if (holdProgress > 0.15f || ready) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    T(if (ready) "Solte para editar" else "Editar favorito…", if (small) 10 else 13, weight = FontWeight.SemiBold)
+                }
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(holdProgress).height(4.dp).background(accent))
             }
         }
-        if (holdProgress > 0.15f || ready) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                T(if (ready) "Solte para editar" else "Editar favorito…", if (small) 10 else 13, weight = FontWeight.SemiBold)
-            }
+        if (!small && focused) {
+            val balloon = RoundedCornerShape(9.dp)
             Box(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth(holdProgress).height(4.dp).background(accent)
-            )
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .floatingBelow(16.dp)
+                    .clip(balloon)
+                    .background(Color(0xEB28160A))
+                    .border(1.dp, accent.copy(alpha = 0.85f), balloon)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) { T(app.label, 15, weight = FontWeight.SemiBold, maxLines = 1) }
         }
-    }
-    if (!small && focused) {
-        val balloon = RoundedCornerShape(9.dp)
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .floatingBelow(8.dp)
-                .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
-                .clip(balloon)
-                .background(Color(0xE628160A))
-                .border(1.dp, accent.copy(alpha = 0.85f), balloon)
-                .padding(horizontal = 12.dp, vertical = 5.dp)
-        ) { T(app.label, 15, weight = FontWeight.SemiBold, maxLines = 1) }
-    }
     }
 }
 
@@ -315,7 +314,7 @@ fun TrayItem(
     icon: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.12f else 1f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "tray")
+    val focusAnim = animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 480f), label = "tray")
     val shape = RoundedCornerShape(12.dp)
     Box(Modifier.zIndex(if (focused) 2f else 0f), contentAlignment = Alignment.Center) {
         Box(
@@ -323,8 +322,12 @@ fun TrayItem(
                 .size(44.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
+                .graphicsLayer {
+                    val f = focusAnim.value
+                    scaleX = 1f + 0.14f * f
+                    scaleY = 1f + 0.14f * f
+                }
+                .softGlow(accent, 12.dp, spread = 10.dp) { focusAnim.value }
                 .clip(shape)
                 .background(if (focused) accent.copy(alpha = 0.32f) else Color.Transparent)
                 .border(1.dp, if (focused) accent else Color.Transparent, shape)
@@ -346,7 +349,6 @@ fun TrayItem(
                 Modifier
                     .align(Alignment.TopCenter)
                     .floatingAbove(12.dp)
-                    .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
                     .clip(balloon)
                     .background(Color(0xE628160A))
                     .border(1.dp, accent.copy(alpha = 0.85f), balloon)
@@ -361,7 +363,6 @@ fun GlassTray(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(17.dp)
     Row(
         Modifier
-            .shadow(14.dp, shape, clip = false)
             .background(Brush.linearGradient(listOf(Color(0x29FFECD2), Color(0x593C220F))), shape)
             .border(1.dp, Color(0x66FFD6A0), shape)
             .padding(horizontal = 9.dp, vertical = 7.dp),
@@ -369,6 +370,28 @@ fun GlassTray(content: @Composable () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
 }
+
+/**
+ * Brilho suave em volta do elemento, desenhado com algumas bordas translúcidas.
+ * Bem mais leve para a GPU da Mi Box do que sombras coloridas. strength é lida só no desenho.
+ */
+fun Modifier.softGlow(color: Color, corner: Dp, spread: Dp = 12.dp, strength: () -> Float = { 1f }): Modifier =
+    this.drawBehind {
+        val k = strength()
+        if (k <= 0.01f) return@drawBehind
+        val sp = spread.toPx()
+        val cr = corner.toPx()
+        for (i in 1..4) {
+            val inflate = sp * i / 4f
+            drawRoundRect(
+                color = color.copy(alpha = (0.2f * k * (1f - i / 5f)).coerceIn(0f, 1f)),
+                topLeft = Offset(-inflate, -inflate),
+                size = Size(size.width + inflate * 2, size.height + inflate * 2),
+                cornerRadius = CornerRadius(cr + inflate),
+                style = Stroke(width = sp / 4f + 1f),
+            )
+        }
+    }
 
 /**
  * Desenha o elemento acima do seu lugar, centralizado, sem ocupar espaço no layout
@@ -400,6 +423,7 @@ fun SideItem(
     icon: @Composable (Color) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focusAnim = animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 520f), label = "side")
     val shape = RoundedCornerShape(11.dp)
     Box(Modifier.zIndex(if (focused) 2f else 0f)) {
         Box(
@@ -409,7 +433,12 @@ fun SideItem(
                 .focusProperties { if (rightTarget != null) right = rightTarget }
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-                .shadow(if (focused) 14.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
+                .graphicsLayer {
+                    val f = focusAnim.value
+                    scaleX = 1f + 0.08f * f
+                    scaleY = 1f + 0.08f * f
+                }
+                .softGlow(accent, 11.dp, spread = 9.dp) { focusAnim.value }
                 .clip(shape)
                 .background(
                     when {
@@ -444,7 +473,6 @@ fun SideItem(
                     .align(Alignment.CenterStart)
                     .offset(x = 44.dp)
                     .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                    .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
                     .clip(balloon)
                     .background(Color(0xE628160A))
                     .border(1.dp, accent.copy(alpha = 0.8f), balloon)

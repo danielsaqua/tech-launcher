@@ -15,7 +15,7 @@ android {
         // No GitHub, cada compilação ganha um número maior (para a atualização automática)
         val build = System.getenv("VC")?.toIntOrNull() ?: 100
         versionCode = build
-        versionName = "2.6 (build $build)"
+        versionName = "2.7 (build $build)"
     }
 
     signingConfigs {
@@ -30,7 +30,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 otimiza o código do Compose: animações e troca de foco bem mais lisas
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("fixa")
         }
     }
@@ -60,4 +62,6 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
+    // Pré-compila as partes mais usadas na instalação (menos engasgos)
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 }

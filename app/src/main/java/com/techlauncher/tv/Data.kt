@@ -210,12 +210,12 @@ object AppRepository {
                 if (pkg == ctx.packageName || result.containsKey(pkg)) continue
                 try {
                     val label = ri.loadLabel(pm).toString()
-                    val iconBmp = ri.loadIcon(pm).toBitmap(144, 144)
+                    val iconBmp = ri.loadIcon(pm).toBitmap(144, 144).also { it.prepareToDraw() }
                     val icon = iconBmp.asImageBitmap()
                     val tint = Color(dominantColor(iconBmp))
                     val bannerDrawable = ri.activityInfo.loadBanner(pm)
                         ?: ri.activityInfo.applicationInfo.loadBanner(pm)
-                    val banner = bannerDrawable?.toBitmap(320, 180)?.asImageBitmap()
+                    val banner = bannerDrawable?.toBitmap(320, 180)?.also { it.prepareToDraw() }?.asImageBitmap()
                     result[pkg] = AppEntry(pkg, label, icon, banner, tint)
                 } catch (e: Exception) {
                     // ignora apps com ícone quebrado

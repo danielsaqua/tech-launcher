@@ -154,7 +154,7 @@ private fun AppCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
+                .softGlow(accent, 12.dp, spread = 10.dp) { if (focused) 1f else 0f }
                 .clip(shape)
                 .background(Color(0xFF2A1A0E))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.1f), shape),

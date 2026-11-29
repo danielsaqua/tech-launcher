@@ -47,21 +47,14 @@ fun HomeScreen(state: UiState, weather: Weather?) {
     val favApps = allFav.take(FAV_MAIN_ROW)
     val favApps2 = allFav.drop(FAV_MAIN_ROW).take(FAV_SECOND_ROW)
     val counts = remember(state.apps) { Prefs(ctx).launchCounts() }
-    val trayApps = state.apps
-        .filter { it.pkg !in state.favorites }
-        .sortedWith(compareByDescending<AppEntry> { counts[it.pkg] ?: 0 }.thenBy { it.label.lowercase() })
-        .take(6)
+    val trayApps = remember(state.apps, state.favorites, counts) {
+        state.apps
+            .filter { it.pkg !in state.favorites }
+            .sortedWith(compareByDescending<AppEntry> { counts[it.pkg] ?: 0 }.thenBy { it.label.lowercase() })
+            .take(6)
+    }
     val firstFocus = remember { FocusRequester() }
     val trayFocus = remember { FocusRequester() }
-    val net = rememberNetInfo()
-
-    var setupOk by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            setupOk = AutoSetup.allOk(ctx)
-            delay(10_000)
-        }
-    }
     LaunchedEffect(favApps.isNotEmpty()) {
         if (favApps.isNotEmpty()) {
             delay(150)
@@ -162,44 +155,59 @@ fun HomeScreen(state: UiState, weather: Weather?) {
         }
 
         // ------------------------------------------------ barra lateral (por cima, para o balão do nome)
-        // ▶ na barra lateral: ícones de cima vão para os favoritos, o de baixo para a bandeja
-        val toFav = if (favApps.isNotEmpty()) firstFocus else trayFocus
-        GlassSideBar {
-            SideItem("Início", accent, active = true, rightTarget = toFav, onClick = {}) { HomeGlyph(it) }
-            SideItem("Todos os apps", accent, rightTarget = toFav, onClick = { state.screen = Screen.ALL_APPS }) { AllAppsGlyph(it) }
-            SideItem("Favoritos", accent, rightTarget = toFav, onClick = {
-                state.settingsTab = SettingsTab.FAVORITES
-                state.screen = Screen.SETTINGS
-            }) { StarGlyph(it) }
-            SideItem("Otimizar", accent, rightTarget = toFav, onClick = { state.screen = Screen.OPTIMIZE }) { BoltGlyph(it) }
-            SideItem("Tela", accent, rightTarget = toFav, onClick = { state.screen = Screen.DISPLAY }) { SunGlyph(it) }
-            val netLabel = when {
-                net.type == "Sem conexão" -> "Sem conexão"
-                !net.online -> "Sem internet"
-                else -> "Internet · ↓ " + NetStatus.formatRate(net.rxRate)
-            }
-            SideItem(netLabel, accent, badge = !net.online, rightTarget = toFav, onClick = { state.screen = Screen.QUICK }) {
-                WifiGlyph(if (net.online) it else Color(0xFFFF8A65), net.bars)
-            }
-            Spacer(Modifier.weight(1f))
-            val updateReady = state.update != null
-            SideItem(
-                when {
-                    updateReady -> "Ajustes · atualização disponível"
-                    !setupOk -> "Ajustes · falta configurar"
-                    else -> "Ajustes"
-                },
-                accent,
-                badge = updateReady || !setupOk,
-                rightTarget = trayFocus,
-                onClick = {
-                    when {
-                        updateReady -> state.settingsTab = SettingsTab.UPDATE
-                        !setupOk -> state.settingsTab = SettingsTab.BACKUP
-                    }
-                    state.screen = Screen.SETTINGS
-                },
-            ) { GearGlyph(it) }
+        HomeSideBar(state, if (favApps.isNotEmpty()) firstFocus else trayFocus, trayFocus)
+    }
+}
+
+/** Barra lateral da tela inicial (internet e avisos se atualizam aqui dentro, sem redesenhar o resto). */
+@Composable
+private fun HomeSideBar(state: UiState, toFav: FocusRequester, toTray: FocusRequester) {
+    val ctx = LocalContext.current
+    val accent = state.accent
+    val net = rememberNetInfo()
+    var setupOk by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            setupOk = AutoSetup.allOk(ctx)
+            delay(10_000)
         }
+    }
+    // ▶ na barra lateral: ícones de cima vão para os favoritos, o de baixo para a bandeja
+    GlassSideBar {
+        SideItem("Início", accent, active = true, rightTarget = toFav, onClick = {}) { HomeGlyph(it) }
+        SideItem("Todos os apps", accent, rightTarget = toFav, onClick = { state.screen = Screen.ALL_APPS }) { AllAppsGlyph(it) }
+        SideItem("Favoritos", accent, rightTarget = toFav, onClick = {
+            state.settingsTab = SettingsTab.FAVORITES
+            state.screen = Screen.SETTINGS
+        }) { StarGlyph(it) }
+        SideItem("Otimizar", accent, rightTarget = toFav, onClick = { state.screen = Screen.OPTIMIZE }) { BoltGlyph(it) }
+        SideItem("Tela", accent, rightTarget = toFav, onClick = { state.screen = Screen.DISPLAY }) { SunGlyph(it) }
+        val netLabel = when {
+            net.type == "Sem conexão" -> "Sem conexão"
+            !net.online -> "Sem internet"
+            else -> "Internet · ↓ " + NetStatus.formatRate(net.rxRate)
+        }
+        SideItem(netLabel, accent, badge = !net.online, rightTarget = toFav, onClick = { state.screen = Screen.QUICK }) {
+            WifiGlyph(if (net.online) it else Color(0xFFFF8A65), net.bars)
+        }
+        Spacer(Modifier.weight(1f))
+        val updateReady = state.update != null
+        SideItem(
+            when {
+                updateReady -> "Ajustes · atualização disponível"
+                !setupOk -> "Ajustes · falta configurar"
+                else -> "Ajustes"
+            },
+            accent,
+            badge = updateReady || !setupOk,
+            rightTarget = toTray,
+            onClick = {
+                when {
+                    updateReady -> state.settingsTab = SettingsTab.UPDATE
+                    !setupOk -> state.settingsTab = SettingsTab.BACKUP
+                }
+                state.screen = Screen.SETTINGS
+            },
+        ) { GearGlyph(it) }
     }
 }
