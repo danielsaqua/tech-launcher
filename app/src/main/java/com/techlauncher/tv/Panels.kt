@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +48,12 @@ import kotlinx.coroutines.withContext
 
 private val MUTED = Color.White.copy(alpha = 0.7f)
 
+/** Verdadeiro quando o painel está desenhado dentro de uma aba dos Ajustes. */
+val LocalEmbeddedPanel = staticCompositionLocalOf { false }
+
+/** Dentro dos Ajustes: o painel só puxa o foco depois que a tela já abriu. */
+val LocalEmbeddedAutoFocus = compositionLocalOf { true }
+
 @Composable
 fun PanelScaffold(
     title: String,
@@ -55,9 +63,23 @@ fun PanelScaffold(
     content: @Composable ColumnScope.(FocusRequester) -> Unit,
 ) {
     val first = remember { FocusRequester() }
+    val embedded = LocalEmbeddedPanel.current
+    val autoFocus = !embedded || LocalEmbeddedAutoFocus.current
     LaunchedEffect(Unit) {
-        delay(120)
-        runCatching { first.requestFocus() }
+        if (autoFocus) {
+            delay(120)
+            runCatching { first.requestFocus() }
+        }
+    }
+    if (embedded) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column {
+                T(title, 24, weight = FontWeight.SemiBold)
+                T(subtitle, 12, MUTED)
+            }
+            content(first)
+        }
+        return
     }
     Box(Modifier.fillMaxSize().background(Color(0x9904060C)), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(22.dp)
@@ -228,86 +250,3 @@ fun DisplayPanel(state: UiState) {
     }
 }
 
-// -------------------------------------------------------------- CONFIGURAÇÕES
-
-@Composable
-fun SettingsPanel(state: UiState) {
-    val ctx = LocalContext.current
-    val accent = state.accent
-    var cityText by remember { mutableStateOf(state.city) }
-
-    PanelScaffold("Ajustes", "Personalize o launcher", accent, { state.screen = Screen.HOME }) { first ->
-        UpdateSection(state, accent, Modifier.focusRequester(first))
-
-        Line()
-        T("Configuração e backup", 15, weight = FontWeight.Medium)
-        T("Libera todos os recursos com um comando e guarda seus ajustes.", 12, MUTED)
-        TvButton("Abrir configuração e backup", accent) { state.screen = Screen.SETUP }
-
-        Line()
-        T("Favoritos", 15, weight = FontWeight.Medium)
-        T("Dica: na tela inicial, segure OK por 2 s num favorito para mover, trocar ou remover.", 12, MUTED)
-        TvButton("Editar favoritos", accent) { state.screen = Screen.ALL_APPS }
-
-        Line()
-        T("Papel de parede", 15, weight = FontWeight.Medium)
-        TvButton("Escolher papel de parede", accent) { state.screen = Screen.WALLPAPER }
-
-        Line()
-        T("Modo relógio", 15, weight = FontWeight.Medium)
-        T("Depois de um tempo sem usar o controle, mostra só o relógio e o clima.", 12, MUTED)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(0 to "Desligado", 2 to "2 min", 5 to "5 min", 10 to "10 min", 30 to "30 min").forEach { (m, label) ->
-                TvButton(label, accent, selected = state.saverMinutes == m) { state.updateSaverMinutes(m) }
-            }
-        }
-
-        Line()
-        T("Controle remoto", 15, weight = FontWeight.Medium)
-        T("Mude o que os botões Netflix, YouTube e outros fazem.", 12, MUTED)
-        TvButton("Mapear botões do controle", accent) { state.screen = Screen.REMOTE }
-
-        Line()
-        T("Cor de destaque", 15, weight = FontWeight.Medium)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ACCENTS.forEachIndexed { i, c ->
-                ColorDot(c, selected = i == state.accentIndex) { state.updateAccent(i) }
-            }
-        }
-
-        Line()
-        T("Cidade do clima", 15, weight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = cityText,
-                onValueChange = { cityText = it },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedBorderColor = accent,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                    cursorColor = accent,
-                ),
-            )
-            TvButton("Salvar", accent) { state.updateCity(cityText.trim().ifEmpty { "São Paulo" }) }
-        }
-
-
-        Line()
-        T("Usar como tela inicial padrão", 15, weight = FontWeight.Medium)
-        T(
-            "No Google TV, o botão Home só abre este launcher depois de desativar o launcher original. No computador (com ADB), rode:",
-            12, MUTED,
-        )
-        T(
-            "adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx\n" +
-                "adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith",
-            11, Color(0xFFFFD38A), mono = true,
-        )
-        T("Para voltar ao original, rode os mesmos comandos trocando \"disable-user --user 0\" por \"enable\".", 12, MUTED)
-        TvButton("Configurações do Android", accent) { Optimizer.openSettings(ctx, Settings.ACTION_SETTINGS) }
-        T("Tech Launcher", 10, Color.White.copy(alpha = 0.45f))
-    }
-}

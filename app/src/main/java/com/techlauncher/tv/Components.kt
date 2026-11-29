@@ -312,10 +312,10 @@ fun Stepper(
 }
 
 @Composable
-fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit) {
+fun ColorDot(color: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
-        Modifier
+        modifier
             .size(38.dp)
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)

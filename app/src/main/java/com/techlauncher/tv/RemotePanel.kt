@@ -49,7 +49,7 @@ fun RemotePanel(state: UiState) {
     DisposableEffect(Unit) { onDispose { KeyMapStore.learning = null } }
 
     // Voltar sobe um nível dentro desta tela
-    BackHandler(enabled = true) {
+    BackHandler(enabled = mode != RemoteMode.List) {
         when (val m = mode) {
             RemoteMode.List -> { state.screen = Screen.SETTINGS }
             RemoteMode.Learning -> { goList() }

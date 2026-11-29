@@ -75,10 +75,10 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!setupOk) {
-                        PillButton("Configurar", accent, { state.screen = Screen.SETUP }) { T("!", 13, it, FontWeight.Bold) }
+                        PillButton("Configurar", accent, { state.settingsTab = SettingsTab.BACKUP; state.screen = Screen.SETTINGS }) { T("!", 13, it, FontWeight.Bold) }
                     }
                     state.update?.let { up ->
-                        PillButton("Atualizar", accent, { state.screen = Screen.SETTINGS }) {
+                        PillButton("Atualizar", accent, { state.settingsTab = SettingsTab.UPDATE; state.screen = Screen.SETTINGS }) {
                             T("↑", 13, it, FontWeight.Bold)
                         }
                     }

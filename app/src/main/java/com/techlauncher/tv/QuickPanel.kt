@@ -161,7 +161,7 @@ fun QuickPanel(state: UiState) {
         val svc = KeyMapService.instance
         if (svc == null) {
             T(
-                "Precisa do serviço do controle ligado (Ajustes → Mapear botões do controle).",
+                "Precisa do serviço do controle ligado (Ajustes → Backup e permissões).",
                 12, DIM_TEXT,
             )
         } else {

@@ -134,6 +134,7 @@ class UiState(val prefs: Prefs) {
         private set
     fun updateRepo(v: String) { repo = v; prefs.repo = v }
     var update by mutableStateOf<UpdateInfo?>(null)
+    var settingsTab by mutableStateOf(SettingsTab.GENERAL)
     fun startReplacing(pkg: String) { replacing = pkg; screen = Screen.REPLACE_FAVORITE }
     fun updateCity(v: String) { city = v; prefs.city = v }
     fun updateLightMode(v: Boolean) { lightMode = v; prefs.lightMode = v }
