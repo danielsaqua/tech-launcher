@@ -12,6 +12,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +40,8 @@ private sealed interface RemoteMode {
 fun RemotePanel(state: UiState) {
     val ctx = LocalContext.current
     val accent = state.accent
-    var enabled by remember { mutableStateOf(KeyMapService.isEnabled(ctx)) }
+    val scope = rememberCoroutineScope()
+    var enabled by remember { mutableStateOf(KeyMapService.instance != null || KeyMapService.isEnabled(ctx)) }
     var maps by remember { mutableStateOf(KeyMapStore.all(ctx)) }
     var mode by remember { mutableStateOf<RemoteMode>(RemoteMode.List) }
 
@@ -43,6 +49,15 @@ fun RemotePanel(state: UiState) {
     fun goList() {
         KeyMapStore.learning = null
         mode = RemoteMode.List
+    }
+
+    // Confere sozinho a cada 2 s (e tenta ligar o serviço se puder)
+    LaunchedEffect(Unit) {
+        while (true) {
+            withContext(Dispatchers.IO) { AutoSetup.ensureAccessibility(ctx) }
+            enabled = KeyMapService.instance != null || KeyMapService.isEnabled(ctx)
+            delay(2000)
+        }
     }
 
     // Ao sair da tela, desliga o modo "aprender"
@@ -63,7 +78,16 @@ fun RemotePanel(state: UiState) {
             "Controle remoto", "Mude o que cada botão do controle faz", accent,
             { state.screen = Screen.SETTINGS },
         ) { first ->
-            if (!enabled) {
+            if (!enabled && Optimizer.canWriteSecure(ctx)) {
+                T("Ligando o serviço do controle…", 14, accent, FontWeight.SemiBold)
+                TvButton("Ativar agora", accent, Modifier.focusRequester(first)) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AutoSetup.ensureAccessibility(ctx) }
+                        delay(1500)
+                        enabled = KeyMapService.instance != null || KeyMapService.isEnabled(ctx)
+                    }
+                }
+            } else if (!enabled) {
                 T(
                     "Para mapear os botões, ative o serviço de acessibilidade do Tech Launcher. " +
                         "No app de ADB, rode um comando de cada vez:",

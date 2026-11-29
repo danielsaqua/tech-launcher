@@ -109,16 +109,35 @@ object Backup {
 
 /** Liga o serviço do controle sozinho, se o app tiver a permissão de configurações seguras. */
 object AutoSetup {
+    @Volatile private var lastRebind = 0L
+
+    /**
+     * Garante que o serviço do controle está ligado e conectado.
+     * Pode esperar alguns instantes: chame fora da thread principal.
+     */
     fun ensureAccessibility(ctx: Context): Boolean {
         if (!Optimizer.canWriteSecure(ctx)) return false
-        if (KeyMapService.isEnabled(ctx)) return true
+        if (KeyMapService.instance != null) return true
         return try {
             val cr = ctx.contentResolver
-            val me = android.content.ComponentName(ctx, KeyMapService::class.java).flattenToString()
+            val cn = android.content.ComponentName(ctx, KeyMapService::class.java)
+            val me = cn.flattenToString()
+            val short = cn.flattenToShortString()
             val current = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
                 ?.split(':')?.filter { it.isNotBlank() } ?: emptyList()
-            val joined = (current + me).distinct().joinToString(":")
-            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, joined)
+            val others = current.filterNot { it.equals(me, true) || it.equals(short, true) }
+            val listed = others.size != current.size
+            val now = android.os.SystemClock.elapsedRealtime()
+            val processAge = now - android.os.Process.getStartElapsedRealtime()
+            if (listed) {
+                // Está na lista mas não conectou: dá um tempo logo após abrir o app,
+                // depois desliga e liga de novo para o sistema reconectar.
+                if (processAge < 8000 || now - lastRebind < 30_000) return true
+                lastRebind = now
+                Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, others.joinToString(":"))
+                Thread.sleep(800)
+            }
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, (others + me).joinToString(":"))
             Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
             true
         } catch (e: Exception) {
@@ -138,7 +157,7 @@ object AutoSetup {
     data class Check(val label: String, val ok: Boolean)
 
     fun checks(ctx: Context): List<Check> = listOf(
-        Check("Mapear botões do controle", KeyMapService.isEnabled(ctx)),
+        Check("Mapear botões do controle", KeyMapService.instance != null || KeyMapService.isEnabled(ctx)),
         Check("Velocidade das animações", Optimizer.canWriteSecure(ctx)),
         Check("Filtros de tela", Settings.canDrawOverlays(ctx)),
         Check("Backup automático", Backup.canUse()),

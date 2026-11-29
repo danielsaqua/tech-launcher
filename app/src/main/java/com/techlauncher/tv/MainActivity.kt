@@ -67,7 +67,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Liga o mapeamento dos botões sozinho e restaura o backup após uma reinstalação
-        AutoSetup.ensureAccessibility(this)
+        val appCtx = applicationContext
+        Thread { AutoSetup.ensureAccessibility(appCtx) }.start()
         if (Backup.autoRestoreIfFresh(this)) {
             recreate()
             return
@@ -148,7 +149,7 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(5000)
-            AutoSetup.ensureAccessibility(ctx)
+            withContext(Dispatchers.IO) { AutoSetup.ensureAccessibility(ctx) }
             val restored = withContext(Dispatchers.IO) { Backup.autoRestoreIfFresh(ctx) }
             if (restored) (ctx as? android.app.Activity)?.recreate()
         }

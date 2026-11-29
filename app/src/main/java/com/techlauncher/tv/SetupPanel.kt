@@ -44,9 +44,11 @@ fun SetupPanel(state: UiState) {
     var message by remember { mutableStateOf<String?>(null) }
 
     fun refresh() {
-        AutoSetup.ensureAccessibility(ctx)
-        checks = AutoSetup.checks(ctx)
-        lastBackup = Backup.lastBackup()
+        scope.launch {
+            withContext(Dispatchers.IO) { AutoSetup.ensureAccessibility(ctx) }
+            checks = AutoSetup.checks(ctx)
+            lastBackup = Backup.lastBackup()
+        }
     }
 
     // Confere sozinho a cada 3 s (para ver o resultado logo depois de rodar o comando)
