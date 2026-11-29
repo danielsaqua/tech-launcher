@@ -43,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -180,7 +182,7 @@ fun DateBlock() {
         .replaceFirstChar { it.titlecase(PT_BR_LOCALE) }
     Column(horizontalAlignment = Alignment.End) {
         T(weekday, 15, Color(0xFFFFD9A3), FontWeight.Medium)
-        T("${now.dayOfMonth} de $month de ${now.year}", 23)
+        T("${now.dayOfMonth} de $month de ${now.year}", 23, maxLines = 1)
     }
 }
 
@@ -267,33 +269,55 @@ fun GlassFavoriteTile(
 
 // ------------------------------------------------------------------ bandeja
 
+/** Ícone da bandeja: tamanho fixo; o nome aparece num balão acima quando focado. */
 @Composable
-fun TrayItem(label: String, tint: Color, accent: Color, onClick: () -> Unit, icon: @Composable () -> Unit) {
+fun TrayItem(
+    label: String,
+    tint: Color,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(13.dp)
-    Row(
-        Modifier
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 500f))
-            .shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
-            .clip(shape)
-            .background(if (focused) accent.copy(alpha = 0.32f) else Color.Transparent)
-            .border(1.dp, if (focused) accent else Color.Transparent, shape)
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val scale by animateFloatAsState(if (focused) 1.12f else 1f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "tray")
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.zIndex(if (focused) 2f else 0f), contentAlignment = Alignment.Center) {
         Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.65f), Color(0x66281408))))
-                .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+            modifier
+                .size(44.dp)
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
+                .clip(shape)
+                .background(if (focused) accent.copy(alpha = 0.32f) else Color.Transparent)
+                .border(1.dp, if (focused) accent else Color.Transparent, shape)
+                .padding(4.dp),
             contentAlignment = Alignment.Center,
-        ) { icon() }
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.65f), Color(0x66281408))))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) { icon() }
+        }
         if (focused) {
-            T(label, 15, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(end = 5.dp).widthIn(max = 180.dp))
+            val balloon = RoundedCornerShape(9.dp)
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-40).dp)
+                    .wrapContentWidth(align = Alignment.CenterHorizontally, unbounded = true)
+                    .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
+                    .clip(balloon)
+                    .background(Color(0xE628160A))
+                    .border(1.dp, accent.copy(alpha = 0.85f), balloon)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) { T(label, 15, weight = FontWeight.SemiBold, maxLines = 1) }
         }
     }
 }
@@ -321,6 +345,7 @@ fun SideItem(
     accent: Color,
     active: Boolean = false,
     badge: Boolean = false,
+    rightTarget: FocusRequester? = null,
     onClick: () -> Unit,
     icon: @Composable (Color) -> Unit,
 ) {
@@ -330,6 +355,8 @@ fun SideItem(
         Box(
             Modifier
                 .size(34.dp)
+                // seta ▶ vai direto para o conteúdo, de qualquer ícone
+                .focusProperties { if (rightTarget != null) right = rightTarget }
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
                 .shadow(if (focused) 14.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)

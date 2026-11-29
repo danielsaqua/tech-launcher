@@ -48,6 +48,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
         .sortedWith(compareByDescending<AppEntry> { counts[it.pkg] ?: 0 }.thenBy { it.label.lowercase() })
         .take(6)
     val firstFocus = remember { FocusRequester() }
+    val trayFocus = remember { FocusRequester() }
     val net = rememberNetInfo()
 
     var setupOk by remember { mutableStateOf(true) }
@@ -117,13 +118,19 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 verticalAlignment = Alignment.Bottom,
             ) {
                 GlassTray {
-                    trayApps.forEach { app ->
-                        TrayItem(app.label, app.tint, accent, { AppRepository.launch(ctx, app.pkg) }) {
+                    trayApps.forEachIndexed { i, app ->
+                        TrayItem(
+                            app.label, app.tint, accent, { AppRepository.launch(ctx, app.pkg) },
+                            if (i == 0) Modifier.focusRequester(trayFocus) else Modifier,
+                        ) {
                             Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(26.dp))
                         }
                     }
                     Spacer(Modifier.size(4.dp))
-                    TrayItem("Todos os apps", Color(0xFFFFECD2), accent, { state.screen = Screen.ALL_APPS }) {
+                    TrayItem(
+                        "Todos os apps", Color(0xFFFFECD2), accent, { state.screen = Screen.ALL_APPS },
+                        if (trayApps.isEmpty()) Modifier.focusRequester(trayFocus) else Modifier,
+                    ) {
                         AllAppsGlyph(Color.White)
                     }
                 }
@@ -132,17 +139,19 @@ fun HomeScreen(state: UiState, weather: Weather?) {
         }
 
         // ------------------------------------------------ barra lateral (por cima, para o balão do nome)
+        // ▶ na barra lateral: ícones de cima vão para os favoritos, o de baixo para a bandeja
+        val toFav = if (favApps.isNotEmpty()) firstFocus else trayFocus
         GlassSideBar {
-            SideItem("Início", accent, active = true, onClick = {}) { HomeGlyph(it) }
-            SideItem("Todos os apps", accent, onClick = { state.screen = Screen.ALL_APPS }) { AllAppsGlyph(it) }
-            SideItem("Otimizar", accent, onClick = { state.screen = Screen.OPTIMIZE }) { BoltGlyph(it) }
-            SideItem("Tela", accent, onClick = { state.screen = Screen.DISPLAY }) { SunGlyph(it) }
+            SideItem("Início", accent, active = true, rightTarget = toFav, onClick = {}) { HomeGlyph(it) }
+            SideItem("Todos os apps", accent, rightTarget = toFav, onClick = { state.screen = Screen.ALL_APPS }) { AllAppsGlyph(it) }
+            SideItem("Otimizar", accent, rightTarget = toFav, onClick = { state.screen = Screen.OPTIMIZE }) { BoltGlyph(it) }
+            SideItem("Tela", accent, rightTarget = toFav, onClick = { state.screen = Screen.DISPLAY }) { SunGlyph(it) }
             val netLabel = when {
                 net.type == "Sem conexão" -> "Sem conexão"
                 !net.online -> "Sem internet"
                 else -> "Internet · ↓ " + NetStatus.formatRate(net.rxRate)
             }
-            SideItem(netLabel, accent, badge = !net.online, onClick = { state.screen = Screen.QUICK }) {
+            SideItem(netLabel, accent, badge = !net.online, rightTarget = toFav, onClick = { state.screen = Screen.QUICK }) {
                 WifiGlyph(if (net.online) it else Color(0xFFFF8A65), net.bars)
             }
             Spacer(Modifier.weight(1f))
@@ -155,6 +164,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 },
                 accent,
                 badge = updateReady || !setupOk,
+                rightTarget = trayFocus,
                 onClick = {
                     when {
                         updateReady -> state.settingsTab = SettingsTab.UPDATE
