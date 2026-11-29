@@ -240,6 +240,11 @@ fun SettingsPanel(state: UiState) {
         UpdateSection(state, accent, Modifier.focusRequester(first))
 
         Line()
+        T("Configuração e backup", 15, weight = FontWeight.Medium)
+        T("Libera todos os recursos com um comando e guarda seus ajustes.", 12, MUTED)
+        TvButton("Abrir configuração e backup", accent) { state.screen = Screen.SETUP }
+
+        Line()
         T("Favoritos", 15, weight = FontWeight.Medium)
         T("Dica: na tela inicial, segure OK por 2 s num favorito para mover, trocar ou remover.", 12, MUTED)
         TvButton("Editar favoritos", accent) { state.screen = Screen.ALL_APPS }

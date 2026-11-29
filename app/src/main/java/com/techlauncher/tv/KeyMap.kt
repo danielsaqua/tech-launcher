@@ -65,6 +65,9 @@ object KeyMapStore {
 
     fun isProtected(keyCode: Int) = keyCode in PROTECTED
 
+    /** Esquece a cópia em memória (depois de restaurar um backup). */
+    fun invalidate() { cache = null }
+
     fun idFor(e: KeyEvent): String =
         if (e.keyCode != KeyEvent.KEYCODE_UNKNOWN) "k${e.keyCode}" else "s${e.scanCode}"
 

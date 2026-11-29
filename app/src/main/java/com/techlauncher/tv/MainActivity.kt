@@ -37,6 +37,16 @@ class MainActivity : ComponentActivity() {
 
     private val resumeTick = mutableIntStateOf(0)
     private lateinit var state: UiState
+    private val backupHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val backupRunnable = Runnable {
+        val app = applicationContext
+        Thread { if (Backup.isChecked(app)) Backup.save(app) }.start()
+    }
+    // Backup automático: grava 3 s depois de qualquer mudança nos ajustes
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        backupHandler.removeCallbacks(backupRunnable)
+        backupHandler.postDelayed(backupRunnable, 3000)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +56,7 @@ class MainActivity : ComponentActivity() {
             Screen.values().firstOrNull { it.name == w }?.let { state.screen = it }
         }
         if (prefs.dimLevel > 0 || prefs.warmLevel > 0) FilterService.apply(this)
+        getSharedPreferences(Backup.PREFS_NAME, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsListener)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 LauncherApp(state, resumeTick.intValue)
@@ -55,10 +66,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Liga o mapeamento dos botões sozinho e restaura o backup após uma reinstalação
+        AutoSetup.ensureAccessibility(this)
+        if (Backup.autoRestoreIfFresh(this)) {
+            recreate()
+            return
+        }
         state.resumed = true
         state.lastInput = SystemClock.uptimeMillis()
         state.refreshSleepAt()
         resumeTick.intValue++
+    }
+
+    override fun onDestroy() {
+        getSharedPreferences(Backup.PREFS_NAME, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefsListener)
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -122,6 +144,16 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
         }
     }
 
+    // Logo depois do comando de configuração: liga o controle e restaura o backup, sem precisar reabrir
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5000)
+            AutoSetup.ensureAccessibility(ctx)
+            val restored = withContext(Dispatchers.IO) { Backup.autoRestoreIfFresh(ctx) }
+            if (restored) (ctx as? android.app.Activity)?.recreate()
+        }
+    }
+
     // Modo relógio: liga depois de X minutos sem usar o controle
     LaunchedEffect(state.saverMinutes) {
         while (true) {
@@ -150,6 +182,7 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
             Screen.REMOTE -> RemotePanel(state)
             Screen.WALLPAPER -> WallpaperPanel(state)
             Screen.QUICK -> QuickPanel(state)
+            Screen.SETUP -> SetupPanel(state)
         }
         AnimatedVisibility(
             visible = state.saverActive,

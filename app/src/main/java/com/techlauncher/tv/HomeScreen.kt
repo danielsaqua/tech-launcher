@@ -66,7 +66,17 @@ fun HomeScreen(state: UiState, weather: Weather?) {
             ClockBlock()
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val net = rememberNetInfo()
+                var setupOk by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        setupOk = AutoSetup.allOk(ctx)
+                        delay(10_000)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!setupOk) {
+                        PillButton("Configurar", accent, { state.screen = Screen.SETUP }) { T("!", 13, it, FontWeight.Bold) }
+                    }
                     state.update?.let { up ->
                         PillButton("Atualizar", accent, { state.screen = Screen.SETTINGS }) {
                             T("↑", 13, it, FontWeight.Bold)

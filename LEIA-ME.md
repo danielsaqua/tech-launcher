@@ -127,3 +127,12 @@ Fotos para o papel de parede: envie para a pasta Download da TV e libere:
 ```
 pm grant com.techlauncher.tv android.permission.READ_MEDIA_IMAGES
 ```
+
+## Versão 1.5: configuração com um comando só + backup automático
+
+Depois de instalar (ou reinstalar), cole esta linha no app de ADB:
+```
+pm grant com.techlauncher.tv android.permission.WRITE_SECURE_SETTINGS; appops set com.techlauncher.tv ACCESS_RESTRICTED_SETTINGS allow; appops set com.techlauncher.tv SYSTEM_ALERT_WINDOW allow; appops set com.techlauncher.tv REQUEST_INSTALL_PACKAGES allow; appops set com.techlauncher.tv MANAGE_EXTERNAL_STORAGE allow; pm grant com.techlauncher.tv android.permission.READ_MEDIA_IMAGES
+```
+O launcher liga sozinho o mapeamento dos botões e, se existir backup na pasta `TechLauncher` da TV,
+restaura favoritos, mapeamentos, papel de parede e ajustes.
