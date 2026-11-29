@@ -217,7 +217,10 @@ private fun FavoritesTab(state: UiState) {
             "Dica: na tela inicial, segure OK por 2 segundos num favorito para mover, trocar ou remover.",
             12, SOFT_TEXT,
         )
-        TvButton("Adicionar ou tirar favoritos", accent, Modifier.focusRequester(first)) { state.screen = Screen.ALL_APPS }
+        TvButton("Adicionar ou tirar favoritos", accent, Modifier.focusRequester(first)) {
+            state.allAppsPickFavorites = true
+            state.screen = Screen.ALL_APPS
+        }
 
         Line()
         T("Ordem atual (${favApps.size} de $MAX_FAVORITES)", 15, weight = FontWeight.Medium)

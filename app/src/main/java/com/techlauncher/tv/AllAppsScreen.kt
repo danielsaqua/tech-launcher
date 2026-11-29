@@ -27,7 +27,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,12 +53,24 @@ import kotlinx.coroutines.delay
 fun AllAppsScreen(state: UiState) {
     val ctx = LocalContext.current
     val accent = state.accent
-    var edit by remember { mutableStateOf(false) }
+    // Vindo da aba Favoritos: modo de escolha fixo (clicar só marca/desmarca)
+    val picking = remember { state.allAppsPickFavorites }
+    var edit by remember { mutableStateOf(picking) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         delay(120)
         runCatching { first.requestFocus() }
     }
+    DisposableEffect(Unit) { onDispose { state.allAppsPickFavorites = false } }
+    fun leave() {
+        if (picking) {
+            state.settingsTab = SettingsTab.FAVORITES
+            state.screen = Screen.SETTINGS
+        } else {
+            state.screen = Screen.HOME
+        }
+    }
+    BackHandler(enabled = picking) { leave() }
 
     Column(
         Modifier
@@ -71,16 +85,24 @@ fun AllAppsScreen(state: UiState) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                T("Todos os apps", 26, weight = FontWeight.SemiBold)
+                T(if (picking) "Escolher favoritos" else "Todos os apps", 26, weight = FontWeight.SemiBold)
                 T(
-                    if (edit) "Modo edição: clique para pôr ou tirar. Depois dos 6 primeiros, os novos vão para a segunda linha (até 8)"
-                    else "${state.apps.size} apps instalados",
+                    when {
+                        picking -> "Clique num app para marcar ou desmarcar como favorito (${state.favorites.size} de $MAX_FAVORITES). " +
+                            "Depois dos 6 primeiros, os novos vão para a segunda linha."
+                        edit -> "Modo edição: clique para pôr ou tirar dos favoritos"
+                        else -> "${state.apps.size} apps instalados"
+                    },
                     12, if (edit) accent else Color.White.copy(alpha = 0.7f),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvButton(if (edit) "Concluir" else "Editar favoritos", accent, selected = edit) { edit = !edit }
-                TvButton("Voltar", accent) { state.screen = Screen.HOME }
+                if (picking) {
+                    TvButton("Concluir", accent, selected = true) { leave() }
+                } else {
+                    TvButton(if (edit) "Concluir" else "Editar favoritos", accent, selected = edit) { edit = !edit }
+                    TvButton("Voltar", accent) { leave() }
+                }
             }
         }
         LazyVerticalGrid(
