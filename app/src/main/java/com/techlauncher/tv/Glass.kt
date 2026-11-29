@@ -63,6 +63,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -310,8 +312,7 @@ fun TrayItem(
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-40).dp)
-                    .wrapContentWidth(align = Alignment.CenterHorizontally, unbounded = true)
+                    .floatingAbove(12.dp)
                     .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
                     .clip(balloon)
                     .background(Color(0xE628160A))
@@ -327,14 +328,23 @@ fun GlassTray(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(17.dp)
     Row(
         Modifier
-            .shadow(14.dp, shape)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0x29FFECD2), Color(0x593C220F))))
+            .shadow(14.dp, shape, clip = false)
+            .background(Brush.linearGradient(listOf(Color(0x29FFECD2), Color(0x593C220F))), shape)
             .border(1.dp, Color(0x66FFD6A0), shape)
             .padding(horizontal = 9.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
+}
+
+/**
+ * Desenha o elemento acima do seu lugar, centralizado, sem ocupar espaço no layout
+ * (assim os vizinhos não se mexem).
+ */
+fun Modifier.floatingAbove(gap: Dp): Modifier = this.layout { measurable, _ ->
+    val p = measurable.measure(Constraints())
+    val g = gap.roundToPx()
+    layout(0, 0) { p.place(-p.width / 2, -p.height - g) }
 }
 
 // ------------------------------------------------------------------ barra lateral
