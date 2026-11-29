@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 
 /**
  * Captura os botões do controle antes do sistema (Netflix, YouTube etc.)
@@ -20,6 +21,40 @@ class KeyMapService : AccessibilityService() {
     private var longFired = false
     private var longRunnable: Runnable? = null
     private var learnedId: String? = null
+
+    private val sleepRunnable = Runnable { sleepNow() }
+    private val warnRunnable = Runnable {
+        Toast.makeText(this, "A Mi Box vai desligar em 1 minuto (timer)", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        // Retoma um timer que estava ligado
+        val at = Prefs(this).sleepAt
+        if (at > System.currentTimeMillis()) scheduleSleep(at) else Prefs(this).sleepAt = 0L
+    }
+
+    fun scheduleSleep(at: Long) {
+        handler.removeCallbacks(sleepRunnable)
+        handler.removeCallbacks(warnRunnable)
+        Prefs(this).sleepAt = at
+        val delay = at - System.currentTimeMillis()
+        if (delay > 60_000) handler.postDelayed(warnRunnable, delay - 60_000)
+        handler.postDelayed(sleepRunnable, delay.coerceAtLeast(0))
+    }
+
+    fun cancelSleep() {
+        handler.removeCallbacks(sleepRunnable)
+        handler.removeCallbacks(warnRunnable)
+        Prefs(this).sleepAt = 0L
+    }
+
+    /** Coloca a Mi Box para dormir (como apertar o botão de ligar). */
+    fun sleepNow() {
+        cancelSleep()
+        performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
@@ -78,11 +113,18 @@ class KeyMapService : AccessibilityService() {
 
     override fun onDestroy() {
         cancelLong()
+        handler.removeCallbacks(sleepRunnable)
+        handler.removeCallbacks(warnRunnable)
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
     companion object {
         const val LONG_MS = 700L
+
+        /** Serviço em execução (null se a acessibilidade estiver desligada). */
+        @Volatile
+        var instance: KeyMapService? = null
 
         fun isEnabled(ctx: Context): Boolean {
             val enabled = Settings.Secure.getString(

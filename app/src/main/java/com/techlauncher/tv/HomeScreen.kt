@@ -65,7 +65,24 @@ fun HomeScreen(state: UiState, weather: Weather?) {
         ) {
             ClockBlock()
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val net = rememberNetInfo()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.update?.let { up ->
+                        PillButton("Atualizar", accent, { state.screen = Screen.SETTINGS }) {
+                            T("↑", 13, it, FontWeight.Bold)
+                        }
+                    }
+                    if (state.sleepAt > System.currentTimeMillis()) {
+                        PillButton("Timer", accent, { state.screen = Screen.QUICK }) { T("☾", 13, it) }
+                    }
+                    val netLabel = when {
+                        net.type == "Sem conexão" -> "Sem conexão"
+                        !net.online -> "Sem internet"
+                        else -> "↓ " + NetStatus.formatRate(net.rxRate)
+                    }
+                    PillButton(netLabel, accent, { state.screen = Screen.QUICK }) { fg ->
+                        NetGlyph(if (net.online) fg else Color(0xFFFF8A65), net.bars, net.type == "Cabo")
+                    }
                     PillButton("Otimizar", accent, { state.screen = Screen.OPTIMIZE }) { BoltGlyph(it) }
                     PillButton("Tela", accent, { state.screen = Screen.DISPLAY }) { SunGlyph(it) }
                     PillButton("Ajustes", accent, { state.screen = Screen.SETTINGS }) { GearGlyph(it) }

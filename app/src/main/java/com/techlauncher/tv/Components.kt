@@ -380,6 +380,29 @@ fun GearGlyph(c: Color) {
     }
 }
 
+/** Barras de sinal do Wi-Fi (ou um "cabo" se for rede cabeada). */
+@Composable
+fun NetGlyph(c: Color, bars: Int, cable: Boolean) {
+    Canvas(Modifier.size(14.dp)) {
+        val s = size.width
+        if (cable) {
+            drawRoundRect(c, Offset(s * 0.2f, s * 0.15f), Size(s * 0.6f, s * 0.45f), CornerRadius(s * 0.08f))
+            drawLine(c, Offset(s * 0.5f, s * 0.6f), Offset(s * 0.5f, s), strokeWidth = s * 0.14f)
+        } else {
+            val shown = if (bars < 0) 4 else bars
+            for (i in 0 until 4) {
+                val h = s * (0.3f + 0.7f * (i + 1) / 4f)
+                drawRoundRect(
+                    if (i < shown) c else c.copy(alpha = 0.3f),
+                    Offset(s * (0.04f + i * 0.25f), s - h),
+                    Size(s * 0.18f, h),
+                    CornerRadius(s * 0.05f),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun GridGlyph(c: Color) {
     Canvas(Modifier.size(18.dp)) {

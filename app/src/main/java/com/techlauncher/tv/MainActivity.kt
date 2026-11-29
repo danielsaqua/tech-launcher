@@ -2,9 +2,15 @@ package com.techlauncher.tv
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +31,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_SCREEN = "screen"
+    }
+
     private val resumeTick = mutableIntStateOf(0)
     private lateinit var state: UiState
 
@@ -32,6 +42,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = Prefs(this)
         state = UiState(prefs)
+        intent?.getStringExtra(EXTRA_SCREEN)?.let { w ->
+            Screen.values().firstOrNull { it.name == w }?.let { state.screen = it }
+        }
         if (prefs.dimLevel > 0 || prefs.warmLevel > 0) FilterService.apply(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -42,13 +55,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        state.resumed = true
+        state.lastInput = SystemClock.uptimeMillis()
+        state.refreshSleepAt()
         resumeTick.intValue++
+    }
+
+    override fun onPause() {
+        state.resumed = false
+        state.saverActive = false
+        super.onPause()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::state.isInitialized) {
+            state.lastInput = SystemClock.uptimeMillis()
+            if (state.saverActive) {
+                // Qualquer botão só fecha o modo relógio
+                if (event.action == KeyEvent.ACTION_UP) state.saverActive = false
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Botão Home pressionado com o launcher aberto: volta para a tela inicial
-        if (::state.isInitialized) state.screen = Screen.HOME
+        if (::state.isInitialized) {
+            state.saverActive = false
+            val wanted = intent.getStringExtra(EXTRA_SCREEN)
+            state.screen = Screen.values().firstOrNull { it.name == wanted } ?: Screen.HOME
+        }
     }
 }
 
@@ -75,19 +113,50 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
         }
     }
 
+    // Procura atualização no GitHub ao abrir e a cada 12 horas
+    LaunchedEffect(state.repo) {
+        while (true) {
+            val r = withContext(Dispatchers.IO) { Updater.check(ctx, state.repo) }
+            if (r is UpdateResult.Available) state.update = r.info
+            delay(12 * 60 * 60 * 1000L)
+        }
+    }
+
+    // Modo relógio: liga depois de X minutos sem usar o controle
+    LaunchedEffect(state.saverMinutes) {
+        while (true) {
+            delay(5000)
+            val min = state.saverMinutes
+            if (min > 0 && state.resumed && !state.saverActive &&
+                SystemClock.uptimeMillis() - state.lastInput > min * 60_000L
+            ) {
+                state.saverActive = true
+            }
+        }
+    }
+
     // No launcher o "voltar" nunca fecha o app: só volta para a tela inicial
     BackHandler(enabled = true) { state.screen = Screen.HOME }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF04060C))) {
-        TechBackground(state.accent)
+        WallpaperLayer(state)
         when (state.screen) {
-            Screen.REPLACE_FAVORITE -> ReplaceFavoriteScreen(state)
-            Screen.REMOTE -> RemotePanel(state)
             Screen.HOME -> HomeScreen(state, weather)
             Screen.ALL_APPS -> AllAppsScreen(state)
             Screen.OPTIMIZE -> OptimizePanel(state)
             Screen.DISPLAY -> DisplayPanel(state)
             Screen.SETTINGS -> SettingsPanel(state)
+            Screen.REPLACE_FAVORITE -> ReplaceFavoriteScreen(state)
+            Screen.REMOTE -> RemotePanel(state)
+            Screen.WALLPAPER -> WallpaperPanel(state)
+            Screen.QUICK -> QuickPanel(state)
+        }
+        AnimatedVisibility(
+            visible = state.saverActive,
+            enter = fadeIn(tween(1200)),
+            exit = fadeOut(tween(300)),
+        ) {
+            ClockSaver(state, weather)
         }
     }
 }

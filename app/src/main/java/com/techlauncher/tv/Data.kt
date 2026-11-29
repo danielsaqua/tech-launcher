@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
-enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE }
+enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK }
 
 val ACCENTS = listOf(
     Color(0xFF4FD1FF), // ciano
@@ -54,6 +54,21 @@ class Prefs(ctx: Context) {
     var keyMaps: String
         get() = sp.getString("keymaps", "{}")!!
         set(v) = sp.edit().putString("keymaps", v).apply()
+    /** "beach", "tech", "daily" ou "photo:<arquivo>" */
+    var wallMode: String
+        get() = sp.getString("wall", "beach")!!
+        set(v) = sp.edit().putString("wall", v).apply()
+    /** minutos parado até abrir o modo relógio (0 = desligado) */
+    var saverMinutes: Int
+        get() = sp.getInt("saver_min", 5)
+        set(v) = sp.edit().putInt("saver_min", v).apply()
+    /** horário (System.currentTimeMillis) em que a box vai dormir, 0 = sem timer */
+    var sleepAt: Long
+        get() = sp.getLong("sleep_at", 0L)
+        set(v) = sp.edit().putLong("sleep_at", v).apply()
+    var repo: String
+        get() = sp.getString("repo", "danielsaqua/tech-launcher")!!
+        set(v) = sp.edit().putString("repo", v).apply()
 }
 
 class UiState(val prefs: Prefs) {
@@ -87,6 +102,38 @@ class UiState(val prefs: Prefs) {
         updateFavorites(favorites.map { if (it == old) new else it }.distinct())
     }
     fun removeFavorite(pkg: String) { updateFavorites(favorites - pkg) }
+    fun moveFavorite(pkg: String, delta: Int) {
+        val list = favorites.toMutableList()
+        val i = list.indexOf(pkg)
+        val j = i + delta
+        if (i < 0 || j < 0 || j >= list.size) return
+        list.removeAt(i)
+        list.add(j, pkg)
+        updateFavorites(list)
+    }
+
+    var wallMode by mutableStateOf(prefs.wallMode)
+        private set
+    fun updateWallMode(v: String) { wallMode = v; prefs.wallMode = v }
+    /** muda quando a lista de fotos salvas muda, para recarregar */
+    var wallVersion by mutableIntStateOf(0)
+
+    var saverMinutes by mutableIntStateOf(prefs.saverMinutes)
+        private set
+    fun updateSaverMinutes(v: Int) { saverMinutes = v; prefs.saverMinutes = v }
+    var saverActive by mutableStateOf(false)
+    /** último toque no controle (SystemClock.uptimeMillis), atualizado pela Activity */
+    @Volatile var lastInput: Long = android.os.SystemClock.uptimeMillis()
+    @Volatile var resumed: Boolean = false
+
+    var sleepAt by mutableStateOf(prefs.sleepAt)
+        private set
+    fun refreshSleepAt() { sleepAt = prefs.sleepAt }
+
+    var repo by mutableStateOf(prefs.repo)
+        private set
+    fun updateRepo(v: String) { repo = v; prefs.repo = v }
+    var update by mutableStateOf<UpdateInfo?>(null)
     fun startReplacing(pkg: String) { replacing = pkg; screen = Screen.REPLACE_FAVORITE }
     fun updateCity(v: String) { city = v; prefs.city = v }
     fun updateLightMode(v: Boolean) { lightMode = v; prefs.lightMode = v }

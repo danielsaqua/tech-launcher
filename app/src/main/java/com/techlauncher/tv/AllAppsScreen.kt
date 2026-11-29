@@ -191,21 +191,24 @@ fun ReplaceFavoriteScreen(state: UiState) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val pos = if (oldPkg != null) state.favorites.indexOf(oldPkg) else -1
             Column {
-                T("Trocar favorito", 26, weight = FontWeight.SemiBold)
+                T("Editar favorito: ${oldApp?.label ?: ""}", 26, weight = FontWeight.SemiBold, maxLines = 1)
                 T(
-                    "Escolha o app que vai entrar no lugar de ${oldApp?.label ?: "este favorito"}",
+                    "Posição ${pos + 1} de ${state.favorites.size} · mova ou escolha abaixo o app que entra no lugar",
                     13, accent,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (oldPkg != null) {
-                    TvButton("Remover dos favoritos", accent) {
+                    TvButton("◀ Mover", accent) { state.moveFavorite(oldPkg, -1) }
+                    TvButton("Mover ▶", accent) { state.moveFavorite(oldPkg, 1) }
+                    TvButton("Remover", accent) {
                         state.removeFavorite(oldPkg)
                         done()
                     }
                 }
-                TvButton("Cancelar", accent) { done() }
+                TvButton("Concluir", accent) { done() }
             }
         }
         if (candidates.isEmpty()) {

@@ -112,3 +112,18 @@ Para desligar o mapeamento de vez:
 ```
 settings put secure enabled_accessibility_services ""
 ```
+
+## Versão 1.4: atualização automática
+
+O workflow publica cada APK como uma *release* do GitHub. O launcher verifica a cada 12 horas e mostra o botão
+**Atualizar** no topo. Para funcionar:
+1. O repositório precisa ser **público** (Settings → General → Danger Zone → Change visibility).
+2. Libere a instalação uma vez, no app de ADB:
+   ```
+   appops set com.techlauncher.tv REQUEST_INSTALL_PACKAGES allow
+   ```
+
+Fotos para o papel de parede: envie para a pasta Download da TV e libere:
+```
+pm grant com.techlauncher.tv android.permission.READ_MEDIA_IMAGES
+```

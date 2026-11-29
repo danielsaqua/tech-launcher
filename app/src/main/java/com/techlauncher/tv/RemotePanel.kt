@@ -198,6 +198,10 @@ fun RemotePanel(state: UiState) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvButton("Configurações", accent) { choose("settings") }
+                TvButton("Painel rápido", accent) { choose("quick") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvButton("Desligar (dormir)", accent) { choose("sleep") }
                 TvButton("Não fazer nada", accent) { choose("none") }
             }
             Line()

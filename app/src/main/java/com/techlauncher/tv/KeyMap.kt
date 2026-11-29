@@ -123,6 +123,8 @@ object KeyMapStore {
         action == "ram" -> "Limpar RAM"
         action == "filter" -> "Ligar/desligar filtro de tela"
         action == "settings" -> "Configurações do Android"
+        action == "sleep" -> "Desligar (dormir)"
+        action == "quick" -> "Painel rápido"
         action == "none" -> "Não fazer nada"
         action.isEmpty() -> "Sem ação extra"
         else -> "—"
@@ -154,6 +156,16 @@ object KeyMapStore {
             }
             action == "filter" -> toggleFilter(ctx)
             action == "settings" -> Optimizer.openSettings(ctx, Settings.ACTION_SETTINGS)
+            action == "sleep" -> {
+                val svc = KeyMapService.instance
+                if (svc != null) svc.sleepNow()
+                else Toast.makeText(ctx, "Ative o serviço do controle para usar esta ação", Toast.LENGTH_SHORT).show()
+            }
+            action == "quick" -> ctx.startActivity(
+                Intent(ctx, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_SCREEN, Screen.QUICK.name)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
             else -> Unit // "none": o botão fica bloqueado
         }
     }

@@ -237,8 +237,25 @@ fun SettingsPanel(state: UiState) {
     var cityText by remember { mutableStateOf(state.city) }
 
     PanelScaffold("Ajustes", "Personalize o launcher", accent, { state.screen = Screen.HOME }) { first ->
+        UpdateSection(state, accent, Modifier.focusRequester(first))
+
+        Line()
         T("Favoritos", 15, weight = FontWeight.Medium)
-        TvButton("Editar favoritos", accent, Modifier.focusRequester(first)) { state.screen = Screen.ALL_APPS }
+        T("Dica: na tela inicial, segure OK por 2 s num favorito para mover, trocar ou remover.", 12, MUTED)
+        TvButton("Editar favoritos", accent) { state.screen = Screen.ALL_APPS }
+
+        Line()
+        T("Papel de parede", 15, weight = FontWeight.Medium)
+        TvButton("Escolher papel de parede", accent) { state.screen = Screen.WALLPAPER }
+
+        Line()
+        T("Modo relógio", 15, weight = FontWeight.Medium)
+        T("Depois de um tempo sem usar o controle, mostra só o relógio e o clima.", 12, MUTED)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(0 to "Desligado", 2 to "2 min", 5 to "5 min", 10 to "10 min", 30 to "30 min").forEach { (m, label) ->
+                TvButton(label, accent, selected = state.saverMinutes == m) { state.updateSaverMinutes(m) }
+            }
+        }
 
         Line()
         T("Controle remoto", 15, weight = FontWeight.Medium)
@@ -286,6 +303,6 @@ fun SettingsPanel(state: UiState) {
         )
         T("Para voltar ao original, rode os mesmos comandos trocando \"disable-user --user 0\" por \"enable\".", 12, MUTED)
         TvButton("Configurações do Android", accent) { Optimizer.openSettings(ctx, Settings.ACTION_SETTINGS) }
-        T("Tech Launcher 1.3", 10, Color.White.copy(alpha = 0.45f))
+        T("Tech Launcher", 10, Color.White.copy(alpha = 0.45f))
     }
 }
