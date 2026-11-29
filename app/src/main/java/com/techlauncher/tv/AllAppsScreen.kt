@@ -61,7 +61,7 @@ fun AllAppsScreen(state: UiState) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0x8804060C))
+            .background(Color(0x99140A04))
             .padding(horizontal = 48.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -130,7 +130,7 @@ private fun AppCard(
                 .aspectRatio(16f / 9f)
                 .shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
                 .clip(shape)
-                .background(Color(0xFF111B2E))
+                .background(Color(0xFF2A1A0E))
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.1f), shape),
         ) {
             val banner = app.banner
@@ -182,7 +182,7 @@ fun ReplaceFavoriteScreen(state: UiState) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0x8804060C))
+            .background(Color(0x99140A04))
             .padding(horizontal = 48.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

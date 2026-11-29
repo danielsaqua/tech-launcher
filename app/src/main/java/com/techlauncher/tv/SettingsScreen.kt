@@ -74,7 +74,7 @@ fun SettingsPanel(state: UiState) {
     Row(
         Modifier
             .fillMaxSize()
-            .background(Color(0xB304060C))
+            .background(Color(0xB3140A04))
             .padding(horizontal = 40.dp, vertical = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -102,7 +102,7 @@ fun SettingsPanel(state: UiState) {
                 .weight(1f)
                 .fillMaxHeight()
                 .clip(shape)
-                .background(Color(0xF20A1628))
+                .background(Color(0xEB24140A))
                 .border(1.dp, accent.copy(alpha = 0.28f), shape)
         ) {
             // key: cada aba é desenhada do zero (e o foco entra nela ao trocar)

@@ -81,14 +81,14 @@ fun PanelScaffold(
         }
         return
     }
-    Box(Modifier.fillMaxSize().background(Color(0x9904060C)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0x99140A04)), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(22.dp)
         Column(
             Modifier
                 .width(620.dp)
                 .heightIn(max = 490.dp)
                 .clip(shape)
-                .background(Color(0xF20A1628))
+                .background(Color(0xEB24140A))
                 .border(1.dp, accent.copy(alpha = 0.28f), shape)
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),

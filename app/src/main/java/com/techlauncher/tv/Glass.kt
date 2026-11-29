@@ -1,0 +1,449 @@
+package com.techlauncher.tv
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+// Paleta do vidro âmbar
+val GLASS_BORDER = Color(0x99FFD6A0)
+val GLOW = Color(0xFFFFA03C)
+private val GLASS_TOP = Color(0x38FFEBCD)
+private val GLASS_BOTTOM = Color(0x2E78461E)
+private val PT_BR_LOCALE: Locale = Locale("pt", "BR")
+
+private fun glassBrush() = Brush.linearGradient(listOf(GLASS_TOP, GLASS_BOTTOM))
+
+// ------------------------------------------------------------------ clima
+
+@Composable
+fun GlassWeatherCard(w: Weather?) {
+    val shape = RoundedCornerShape(19.dp)
+    Row(
+        Modifier
+            .width(290.dp)
+            .height(120.dp)
+            .shadow(18.dp, shape, ambientColor = GLOW, spotColor = GLOW)
+            .clip(shape)
+            .background(glassBrush())
+            .border(1.dp, GLASS_BORDER, shape)
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(15.dp),
+    ) {
+        if (w == null) {
+            T("Carregando clima…", 13, Color.White.copy(alpha = 0.8f))
+            return@Row
+        }
+        WeatherGlyph(w.code, Modifier.size(width = 88.dp, height = 72.dp))
+        Box(
+            Modifier.width(1.dp).fillMaxHeight().background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3FFE6BE), Color.Transparent))
+            )
+        )
+        Column {
+            T(w.city, 15, weight = FontWeight.Medium, maxLines = 1)
+            Text("${w.temp}°", color = Color.White, fontSize = 46.sp, lineHeight = 48.sp, fontWeight = FontWeight.Normal)
+            T(WeatherApi.describe(w.code), 11, Color.White.copy(alpha = 0.92f), maxLines = 1)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ relógio
+
+@Composable
+fun AnalogClock(clockSize: Dp, accent: Color) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(1000L - System.currentTimeMillis() % 1000L)
+        }
+    }
+    Box(
+        Modifier
+            .size(clockSize)
+            .shadow(20.dp, CircleShape, ambientColor = GLOW, spotColor = GLOW)
+            .clip(CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0x47FFF0D7), Color(0x405A3214))))
+            .border(1.5.dp, Color(0xB3FFD6A0), CircleShape)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2f
+            val c = center
+            fun dir(deg: Float): Offset {
+                val rad = deg * PI.toFloat() / 180f
+                return Offset(sin(rad), -cos(rad))
+            }
+            for (i in 0 until 12) {
+                val d = dir(i * 30f)
+                drawLine(
+                    Color.White.copy(alpha = 0.92f), c + d * (r * 0.76f), c + d * (r * 0.92f),
+                    strokeWidth = r * 0.04f, cap = StrokeCap.Round,
+                )
+            }
+            val h = now.hour % 12
+            val m = now.minute
+            val s = now.second
+            val hd = dir(h * 30f + m * 0.5f)
+            val md = dir(m * 6f + s * 0.1f)
+            val sd = dir(s * 6f)
+            drawLine(Color(0xFFFFFAF2), c - hd * (r * 0.1f), c + hd * (r * 0.52f), strokeWidth = r * 0.085f, cap = StrokeCap.Round)
+            drawLine(Color(0xFFFFFAF2), c - md * (r * 0.1f), c + md * (r * 0.78f), strokeWidth = r * 0.055f, cap = StrokeCap.Round)
+            drawLine(accent, c - sd * (r * 0.14f), c + sd * (r * 0.82f), strokeWidth = r * 0.025f, cap = StrokeCap.Round)
+            drawCircle(Color(0xFFF2E6D6), radius = r * 0.075f, center = c)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ data
+
+@Composable
+fun DateBlock() {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = LocalDateTime.now()
+        }
+    }
+    val weekday = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, PT_BR_LOCALE)
+        .replaceFirstChar { it.titlecase(PT_BR_LOCALE) }
+    val month = now.month.getDisplayName(java.time.format.TextStyle.FULL, PT_BR_LOCALE)
+        .replaceFirstChar { it.titlecase(PT_BR_LOCALE) }
+    Column(horizontalAlignment = Alignment.End) {
+        T(weekday, 15, Color(0xFFFFD9A3), FontWeight.Medium)
+        T("${now.dayOfMonth} de $month de ${now.year}", 23)
+    }
+}
+
+// ------------------------------------------------------------------ favoritos
+
+/**
+ * Bloco de vidro tingido com a cor do app. OK rápido abre; segurar OK 2 s abre "editar favorito".
+ */
+@Composable
+fun GlassFavoriteTile(
+    app: AppEntry,
+    accent: Color,
+    modifier: Modifier,
+    onLongPress: () -> Unit,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    var holding by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
+    val anim = tween<Dp>(320, easing = FastOutSlowInEasing)
+    val w by animateDpAsState(if (focused) 140.dp else 125.dp, anim, label = "w")
+    val h by animateDpAsState(if (focused) 103.dp else 91.dp, anim, label = "h")
+    val holdProgress by animateFloatAsState(
+        if (holding) 1f else 0f,
+        if (holding) tween(2000, easing = LinearEasing) else tween(150),
+        label = "hold",
+    )
+    val shape = RoundedCornerShape(15.dp)
+    val top = app.tint.copy(alpha = 0.72f)
+    val bottom = lerp(app.tint, Color.Black, 0.6f).copy(alpha = 0.5f)
+    Box(
+        modifier
+            .size(w, h)
+            .shadow(if (focused) 26.dp else 8.dp, shape, ambientColor = if (focused) accent else Color.Black, spotColor = if (focused) accent else Color.Black)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(top, bottom)))
+            .border(if (focused) 2.dp else 1.dp, if (focused) accent else Color.White.copy(alpha = 0.28f), shape)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused) { holding = false; ready = false }
+            }
+            .onPreviewKeyEvent { ev ->
+                val k = ev.key
+                if (k != Key.DirectionCenter && k != Key.Enter && k != Key.NumPadEnter) return@onPreviewKeyEvent false
+                val native = ev.nativeKeyEvent
+                val held = native.eventTime - native.downTime
+                when (ev.type) {
+                    KeyEventType.KeyDown -> {
+                        if (native.repeatCount == 0) { holding = true; ready = false }
+                        if (held >= 2000L) ready = true
+                    }
+                    KeyEventType.KeyUp -> {
+                        val longPress = ready || held >= 2000L
+                        holding = false
+                        ready = false
+                        if (longPress) onLongPress() else onClick()
+                    }
+                }
+                true
+            }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        // brilho interno do vidro
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = if (focused) 0.18f else 0.1f), Color.Transparent), endY = 120f)
+            )
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (focused) 42.dp else 38.dp))
+            T(app.label, 14, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
+        }
+        if (holdProgress > 0.15f || ready) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                T(if (ready) "Solte para editar" else "Editar favorito…", 13, weight = FontWeight.SemiBold)
+            }
+            Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth(holdProgress).height(4.dp).background(accent)
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------ bandeja
+
+@Composable
+fun TrayItem(label: String, tint: Color, accent: Color, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(13.dp)
+    Row(
+        Modifier
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 500f))
+            .shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
+            .clip(shape)
+            .background(if (focused) accent.copy(alpha = 0.32f) else Color.Transparent)
+            .border(1.dp, if (focused) accent else Color.Transparent, shape)
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.65f), Color(0x66281408))))
+                .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) { icon() }
+        if (focused) {
+            T(label, 15, weight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(end = 5.dp).widthIn(max = 180.dp))
+        }
+    }
+}
+
+@Composable
+fun GlassTray(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(17.dp)
+    Row(
+        Modifier
+            .shadow(14.dp, shape)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0x29FFECD2), Color(0x593C220F))))
+            .border(1.dp, Color(0x66FFD6A0), shape)
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) { content() }
+}
+
+// ------------------------------------------------------------------ barra lateral
+
+@Composable
+fun SideItem(
+    label: String,
+    accent: Color,
+    active: Boolean = false,
+    badge: Boolean = false,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(11.dp)
+    Box(Modifier.zIndex(if (focused) 2f else 0f)) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+                .shadow(if (focused) 14.dp else 0.dp, shape, ambientColor = accent, spotColor = accent)
+                .clip(shape)
+                .background(
+                    when {
+                        focused -> accent.copy(alpha = 0.45f)
+                        active -> Color(0x2EFFECD2)
+                        else -> Color.Transparent
+                    }
+                )
+                .border(
+                    1.dp,
+                    when {
+                        focused -> accent
+                        active -> Color(0x73FFD6A0)
+                        else -> Color.Transparent
+                    },
+                    shape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            icon(Color.White)
+            if (badge) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(7.dp).clip(CircleShape)
+                        .background(Color(0xFFFF8A65))
+                )
+            }
+        }
+        if (focused) {
+            val balloon = RoundedCornerShape(8.dp)
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = 44.dp)
+                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                    .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
+                    .clip(balloon)
+                    .background(Color(0xE628160A))
+                    .border(1.dp, accent.copy(alpha = 0.8f), balloon)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) { T(label, 12, weight = FontWeight.Medium, maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+fun GlassSideBar(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(52.dp)
+            .background(Brush.verticalGradient(listOf(Color(0x29FFECD2), Color(0x47462812))))
+            .drawBehind {
+                drawLine(Color(0x73FFD6A0), Offset(size.width, 0f), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+            }
+            .padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(11.dp),
+    ) { content() }
+}
+
+// ------------------------------------------------------------------ ícones
+
+@Composable
+fun HomeGlyph(c: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val s = size.width
+        val p = Path().apply {
+            moveTo(s * 0.12f, s * 0.46f)
+            lineTo(s * 0.5f, s * 0.14f)
+            lineTo(s * 0.88f, s * 0.46f)
+            lineTo(s * 0.88f, s * 0.88f)
+            lineTo(s * 0.62f, s * 0.88f)
+            lineTo(s * 0.62f, s * 0.62f)
+            lineTo(s * 0.38f, s * 0.62f)
+            lineTo(s * 0.38f, s * 0.88f)
+            lineTo(s * 0.12f, s * 0.88f)
+            close()
+        }
+        drawPath(p, c, style = Stroke(width = s * 0.08f, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun WifiGlyph(c: Color, bars: Int) {
+    Canvas(Modifier.size(18.dp)) {
+        val s = size.width
+        val shown = if (bars < 0) 4 else bars
+        val center = Offset(s * 0.5f, s * 0.86f)
+        listOf(0.28f, 0.52f, 0.76f).forEachIndexed { i, rr ->
+            val radius = s * rr
+            drawArc(
+                color = if (shown >= i + 2) c else c.copy(alpha = 0.3f),
+                startAngle = 225f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2, radius * 2),
+                style = Stroke(width = s * 0.08f, cap = StrokeCap.Round),
+            )
+        }
+        drawCircle(if (shown >= 1) c else c.copy(alpha = 0.3f), radius = s * 0.07f, center = center)
+    }
+}
+
+@Composable
+fun AllAppsGlyph(c: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val s = size.width
+        val q = s * 0.22f
+        for (row in 0..2) for (col in 0..2) {
+            drawRoundRect(c, Offset(s * (0.04f + col * 0.35f), s * (0.04f + row * 0.35f)), Size(q, q), CornerRadius(s * 0.05f))
+        }
+    }
+}

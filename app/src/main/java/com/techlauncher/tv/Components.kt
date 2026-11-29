@@ -421,13 +421,26 @@ fun WeatherGlyph(code: Int, modifier: Modifier) {
         val cloud = code >= 1
         val rain = code in 51..67 || code in 80..82 || code in 95..99
         if (code <= 2) {
-            drawCircle(Color(0xFFFFD38A), radius = s * 0.17f, center = if (cloud) Offset(s * 0.38f, s * 0.36f) else center)
+            val sc = if (cloud) Offset(size.width * 0.58f, s * 0.36f) else center
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xB3FFCF6A), Color(0x00FFCF6A)), center = sc, radius = s * 0.42f),
+                radius = s * 0.42f, center = sc,
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xFFFFF3B0), Color(0xFFFFC23D), Color(0xFFE88A12)),
+                    center = sc - Offset(s * 0.06f, s * 0.06f), radius = s * 0.3f,
+                ),
+                radius = s * 0.24f, center = sc,
+            )
         }
         if (cloud) {
-            val c = Color.White.copy(alpha = 0.92f)
-            drawCircle(c, s * 0.15f, Offset(s * 0.42f, s * 0.58f))
-            drawCircle(c, s * 0.2f, Offset(s * 0.6f, s * 0.52f))
-            drawRoundRect(c, Offset(s * 0.24f, s * 0.56f), Size(s * 0.58f, s * 0.2f), CornerRadius(s * 0.1f))
+            val c = Brush.verticalGradient(listOf(Color.White, Color(0xFFD9DDE6)), startY = s * 0.35f, endY = s * 0.9f)
+            val ox = size.width * 0.5f - s * 0.5f
+            drawCircle(c, s * 0.19f, Offset(ox + s * 0.36f, s * 0.66f))
+            drawCircle(c, s * 0.22f, Offset(ox + s * 0.56f, s * 0.58f))
+            drawCircle(c, s * 0.16f, Offset(ox + s * 0.76f, s * 0.68f))
+            drawRoundRect(c, Offset(ox + s * 0.14f, s * 0.66f), Size(s * 0.78f, s * 0.2f), CornerRadius(s * 0.1f))
         }
         if (rain) {
             for (i in 0..2) {

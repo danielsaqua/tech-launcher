@@ -15,6 +15,7 @@ import androidx.core.graphics.drawable.toBitmap
 enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK, SETUP }
 
 val ACCENTS = listOf(
+    Color(0xFFFFC46B), // âmbar (combina com o design de vidro)
     Color(0xFF4FD1FF), // ciano
     Color(0xFFA98BFF), // roxo
     Color(0xFF5CF2B4), // verde
@@ -69,6 +70,29 @@ class Prefs(ctx: Context) {
     var repo: String
         get() = sp.getString("repo", "danielsaqua/tech-launcher")!!
         set(v) = sp.edit().putString("repo", v).apply()
+
+    /** Quantas vezes cada app foi aberto pelo launcher (para a bandeja de mais usados). */
+    fun launchCounts(): Map<String, Int> = try {
+        val o = org.json.JSONObject(sp.getString("launch_counts", "{}")!!)
+        val out = HashMap<String, Int>()
+        val keys = o.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            out[k] = o.optInt(k)
+        }
+        out
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    fun bumpLaunch(pkg: String) {
+        try {
+            val o = org.json.JSONObject(sp.getString("launch_counts", "{}")!!)
+            o.put(pkg, o.optInt(pkg) + 1)
+            sp.edit().putString("launch_counts", o.toString()).apply()
+        } catch (e: Exception) {
+        }
+    }
 }
 
 class UiState(val prefs: Prefs) {
@@ -148,6 +172,8 @@ data class AppEntry(
     val label: String,
     val icon: ImageBitmap,
     val banner: ImageBitmap?,
+    /** cor principal do ícone, para tingir o bloco de vidro */
+    val tint: Color = Color(0xFF8A7A6A),
 )
 
 object AppRepository {
@@ -170,11 +196,13 @@ object AppRepository {
                 if (pkg == ctx.packageName || result.containsKey(pkg)) continue
                 try {
                     val label = ri.loadLabel(pm).toString()
-                    val icon = ri.loadIcon(pm).toBitmap(144, 144).asImageBitmap()
+                    val iconBmp = ri.loadIcon(pm).toBitmap(144, 144)
+                    val icon = iconBmp.asImageBitmap()
+                    val tint = Color(dominantColor(iconBmp))
                     val bannerDrawable = ri.activityInfo.loadBanner(pm)
                         ?: ri.activityInfo.applicationInfo.loadBanner(pm)
                     val banner = bannerDrawable?.toBitmap(320, 180)?.asImageBitmap()
-                    result[pkg] = AppEntry(pkg, label, icon, banner)
+                    result[pkg] = AppEntry(pkg, label, icon, banner, tint)
                 } catch (e: Exception) {
                     // ignora apps com ícone quebrado
                 }
@@ -193,7 +221,41 @@ object AppRepository {
         return picked
     }
 
+    /** Média das cores vivas do ícone (ignora transparente, branco, preto e cinza). */
+    private fun dominantColor(src: android.graphics.Bitmap): Int = try {
+        val bmp = if (android.os.Build.VERSION.SDK_INT >= 26 && src.config == android.graphics.Bitmap.Config.HARDWARE)
+            src.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else src
+        var r = 0L
+        var g = 0L
+        var b = 0L
+        var n = 0
+        val step = maxOf(1, bmp.width / 16)
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val p = bmp.getPixel(x, y)
+                val a = p ushr 24
+                val pr = (p shr 16) and 255
+                val pg = (p shr 8) and 255
+                val pb = p and 255
+                val mx = maxOf(pr, pg, pb)
+                val mn = minOf(pr, pg, pb)
+                if (a >= 200 && mx - mn >= 40 && mx >= 50) {
+                    r += pr; g += pg; b += pb; n++
+                }
+                x += step
+            }
+            y += step
+        }
+        if (n == 0) 0xFF8A7A6A.toInt()
+        else (0xFF shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt()
+    } catch (e: Throwable) {
+        0xFF8A7A6A.toInt()
+    }
+
     fun launch(ctx: Context, pkg: String) {
+        Prefs(ctx).bumpLaunch(pkg)
         val pm = ctx.packageManager
         val intent = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
         if (intent == null) {

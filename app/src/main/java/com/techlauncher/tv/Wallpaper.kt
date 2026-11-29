@@ -173,10 +173,10 @@ fun WallpaperLayer(state: UiState, dimmed: Boolean = false) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to Color(0x8C000000),
-                        0.35f to Color(0x1A000000),
-                        0.55f to Color(0x1A000000),
-                        1f to Color(0xD9000000),
+                        0f to Color(0x4D140A04),
+                        0.25f to Color(0x00140A04),
+                        0.55f to Color(0x0D140A04),
+                        1f to Color(0xB30F0803),
                     )
                 )
             )
@@ -333,7 +333,7 @@ private fun PhotoThumb(
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .clip(shape)
-            .background(Color(0xFF111B2E))
+            .background(Color(0xFF2A1A0E))
             .border(
                 if (focused || selected) 3.dp else 1.dp,
                 when {
