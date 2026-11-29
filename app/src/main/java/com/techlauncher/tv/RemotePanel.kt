@@ -42,6 +42,7 @@ fun RemotePanel(state: UiState) {
     val accent = state.accent
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(KeyMapService.instance != null || KeyMapService.isEnabled(ctx)) }
+    var connected by remember { mutableStateOf<Boolean?>(null) }
     var maps by remember { mutableStateOf(KeyMapStore.all(ctx)) }
     var mode by remember { mutableStateOf<RemoteMode>(RemoteMode.List) }
 
@@ -56,6 +57,7 @@ fun RemotePanel(state: UiState) {
         while (true) {
             withContext(Dispatchers.IO) { AutoSetup.ensureAccessibility(ctx) }
             enabled = KeyMapService.instance != null || KeyMapService.isEnabled(ctx)
+            connected = KeyMapService.instance != null
             delay(2000)
         }
     }
@@ -78,7 +80,20 @@ fun RemotePanel(state: UiState) {
             "Controle remoto", "Mude o que cada botão do controle faz", accent,
             { state.screen = Screen.SETTINGS },
         ) { first ->
-            if (!enabled && Optimizer.canWriteSecure(ctx)) {
+            if (connected == false && AutoSetup.looksBlocked(ctx)) {
+                T("O Android bloqueou o serviço do controle depois da atualização.", 14, Color(0xFFFF8A65), FontWeight.SemiBold)
+                T("Para liberar, rode no app de ADB:", 12, SOFT)
+                T("appops set com.techlauncher.tv ACCESS_RESTRICTED_SETTINGS allow", 11, CODE, mono = true)
+                T("Depois aperte o botão abaixo.", 12, SOFT)
+                TvButton("Já liberei, ativar", accent, Modifier.focusRequester(first)) {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AutoSetup.forceRebind(ctx) }
+                        delay(2000)
+                        connected = KeyMapService.instance != null
+                        enabled = connected == true || KeyMapService.isEnabled(ctx)
+                    }
+                }
+            } else if (!enabled && Optimizer.canWriteSecure(ctx)) {
                 T("Ligando o serviço do controle…", 14, accent, FontWeight.SemiBold)
                 TvButton("Ativar agora", accent, Modifier.focusRequester(first)) {
                     scope.launch {

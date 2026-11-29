@@ -1,7 +1,9 @@
 package com.techlauncher.tv
 
 import android.content.Context
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -121,8 +123,38 @@ object Updater {
         }
     }
 
-    /** Abre o instalador do Android com o APK baixado (pede confirmação na tela). */
+    /**
+     * Instala pelo mesmo método que as lojas de apps usam (sessão do PackageInstaller).
+     * Assim o Android não volta a bloquear a acessibilidade ("configuração restrita") depois da atualização.
+     * Se falhar, cai no instalador comum.
+     */
     fun install(ctx: Context, apk: File) {
+        try {
+            val pi = ctx.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(ctx.packageName)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
+            val id = pi.createSession(params)
+            pi.openSession(id).use { session ->
+                session.openWrite("tech-launcher.apk", 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val result = Intent(ctx, InstallResultReceiver::class.java)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val pending = PendingIntent.getBroadcast(ctx, id, result, flags)
+                session.commit(pending.intentSender)
+            }
+        } catch (e: Exception) {
+            installWithViewer(ctx, apk)
+        }
+    }
+
+    /** Instalador comum do Android (reserva). */
+    private fun installWithViewer(ctx: Context, apk: File) {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
         ctx.startActivity(
             Intent(Intent.ACTION_VIEW)

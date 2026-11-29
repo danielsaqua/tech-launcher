@@ -110,6 +110,13 @@ object Backup {
 /** Liga o serviço do controle sozinho, se o app tiver a permissão de configurações seguras. */
 object AutoSetup {
     @Volatile private var lastRebind = 0L
+    @Volatile private var rebinds = 0
+
+    /** Já tentou religar e o sistema não conectou: provavelmente a "configuração restrita" voltou. */
+    fun looksBlocked(ctx: Context): Boolean =
+        KeyMapService.instance == null && rebinds >= MAX_REBINDS && KeyMapService.isEnabled(ctx)
+
+    private const val MAX_REBINDS = 2
 
     /**
      * Garante que o serviço do controle está ligado e conectado.
@@ -132,8 +139,9 @@ object AutoSetup {
             if (listed) {
                 // Está na lista mas não conectou: dá um tempo logo após abrir o app,
                 // depois desliga e liga de novo para o sistema reconectar.
-                if (processAge < 8000 || now - lastRebind < 30_000) return true
+                if (processAge < 8000 || now - lastRebind < 20_000 || rebinds >= MAX_REBINDS) return true
                 lastRebind = now
+                rebinds++
                 Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, others.joinToString(":"))
                 Thread.sleep(800)
             }
@@ -143,6 +151,13 @@ object AutoSetup {
         } catch (e: Exception) {
             false
         }
+    }
+
+    /** Religar pedido pelo usuário: zera o limite de tentativas. */
+    fun forceRebind(ctx: Context): Boolean {
+        rebinds = 0
+        lastRebind = 0L
+        return ensureAccessibility(ctx)
     }
 
     /** Comando único (para colar no app de ADB) que libera tudo de uma vez. */
