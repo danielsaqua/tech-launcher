@@ -39,9 +39,47 @@ object Updater {
         "?"
     }
 
+    /**
+     * Procura a versão mais nova. Primeiro pelo link público "releases/latest" do site
+     * (não tem o limite de 60 consultas por hora da API); se não der, tenta a API.
+     */
     fun check(ctx: Context, repo: String): UpdateResult {
+        val r = repo.trim()
+        checkViaRedirect(ctx, r)?.let { return it }
+        return checkViaApi(ctx, r)
+    }
+
+    private fun checkViaRedirect(ctx: Context, repo: String): UpdateResult? = try {
+        val c = URL("https://github.com/$repo/releases/latest").openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "TechLauncher")
+        val code = c.responseCode
+        val location = c.getHeaderField("Location") ?: ""
+        c.disconnect()
+        val tag = location.substringAfter("/releases/tag/", "").substringBefore("?").substringBefore("#")
+        if (code !in 300..399 || tag.isEmpty()) {
+            null
+        } else {
+            val remote = tag.removePrefix("v").toLongOrNull()
+            if (remote == null) {
+                null
+            } else if (remote > installedVersion(ctx)) {
+                UpdateResult.Available(
+                    UpdateInfo(remote, "Tech Launcher build $remote", "https://github.com/$repo/releases/download/$tag/app-release.apk")
+                )
+            } else {
+                UpdateResult.UpToDate
+            }
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun checkViaApi(ctx: Context, repo: String): UpdateResult {
         return try {
-            val c = URL("https://api.github.com/repos/${repo.trim()}/releases/latest").openConnection() as HttpURLConnection
+            val c = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
             c.connectTimeout = 8000
             c.readTimeout = 8000
             c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -50,6 +88,10 @@ object Updater {
             if (code == 404) {
                 c.disconnect()
                 return UpdateResult.Error("Nenhuma versão publicada encontrada. O repositório precisa ser público e ter pelo menos uma release.")
+            }
+            if (code == 403 || code == 429) {
+                c.disconnect()
+                return UpdateResult.Error("O GitHub limitou as consultas por agora. Tente de novo daqui a uma hora.")
             }
             if (code != 200) {
                 c.disconnect()
