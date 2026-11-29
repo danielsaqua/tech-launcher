@@ -14,6 +14,11 @@ import androidx.core.graphics.drawable.toBitmap
 
 enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK, SETUP }
 
+/** Favoritos: linha principal (grandes) + segunda linha (menores). */
+const val FAV_MAIN_ROW = 6
+const val FAV_SECOND_ROW = 8
+const val MAX_FAVORITES = FAV_MAIN_ROW + FAV_SECOND_ROW
+
 val ACCENTS = listOf(
     Color(0xFFFFC46B), // âmbar (combina com o design de vidro)
     Color(0xFF4FD1FF), // ciano
@@ -115,8 +120,15 @@ class UiState(val prefs: Prefs) {
     val accent: Color get() = ACCENTS[accentIndex.coerceIn(0, ACCENTS.lastIndex)]
 
     fun updateFavorites(v: List<String>) { favorites = v; prefs.favorites = v }
-    fun toggleFavorite(pkg: String) {
-        updateFavorites(if (pkg in favorites) favorites - pkg else favorites + pkg)
+    /** Tira se já for favorito; senão adiciona no fim (primeira linha até 6, depois a segunda linha, até 8). */
+    fun toggleFavorite(pkg: String): Boolean {
+        if (pkg in favorites) {
+            updateFavorites(favorites - pkg)
+            return true
+        }
+        if (favorites.size >= MAX_FAVORITES) return false
+        updateFavorites(favorites + pkg)
+        return true
     }
 
     /** Favorito que está sendo trocado (segurar OK 2 s no bloco). */

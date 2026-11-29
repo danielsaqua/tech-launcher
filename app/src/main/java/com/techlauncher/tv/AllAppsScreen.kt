@@ -73,7 +73,7 @@ fun AllAppsScreen(state: UiState) {
             Column {
                 T("Todos os apps", 26, weight = FontWeight.SemiBold)
                 T(
-                    if (edit) "Modo edição: clique num app para pôr ou tirar dos favoritos"
+                    if (edit) "Modo edição: clique para pôr ou tirar. Depois dos 6 primeiros, os novos vão para a segunda linha (até 8)"
                     else "${state.apps.size} apps instalados",
                     12, if (edit) accent else Color.White.copy(alpha = 0.7f),
                 )
@@ -98,7 +98,11 @@ fun AllAppsScreen(state: UiState) {
                     edit = edit,
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                 ) {
-                    if (edit) state.toggleFavorite(app.pkg) else AppRepository.launch(ctx, app.pkg)
+                    if (edit) {
+                        if (!state.toggleFavorite(app.pkg)) {
+                            android.widget.Toast.makeText(ctx, "Limite de $MAX_FAVORITES favoritos (6 + 8)", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    } else AppRepository.launch(ctx, app.pkg)
                 }
             }
         }

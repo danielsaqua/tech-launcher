@@ -220,9 +220,11 @@ private fun FavoritesTab(state: UiState) {
         TvButton("Adicionar ou tirar favoritos", accent, Modifier.focusRequester(first)) { state.screen = Screen.ALL_APPS }
 
         Line()
-        T("Ordem atual", 15, weight = FontWeight.Medium)
+        T("Ordem atual (${favApps.size} de $MAX_FAVORITES)", 15, weight = FontWeight.Medium)
         if (favApps.isEmpty()) T("Nenhum favorito.", 13, SOFT_TEXT)
         favApps.forEachIndexed { i, app ->
+            if (i == 0) T("Linha principal (blocos grandes, até $FAV_MAIN_ROW)", 12, accent, FontWeight.SemiBold)
+            if (i == FAV_MAIN_ROW) T("Segunda linha (blocos menores, até $FAV_SECOND_ROW)", 12, accent, FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 T("${i + 1}.", 14, accent, FontWeight.SemiBold)
                 T(app.label, 14, modifier = Modifier.weight(1f), maxLines = 1)

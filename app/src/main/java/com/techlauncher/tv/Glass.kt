@@ -199,20 +199,25 @@ fun GlassFavoriteTile(
     accent: Color,
     modifier: Modifier,
     onLongPress: () -> Unit,
+    small: Boolean = false,
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     var holding by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     val anim = tween<Dp>(320, easing = FastOutSlowInEasing)
-    val w by animateDpAsState(if (focused) 140.dp else 125.dp, anim, label = "w")
-    val h by animateDpAsState(if (focused) 103.dp else 91.dp, anim, label = "h")
+    val w by animateDpAsState(
+        if (small) (if (focused) 104.dp else 94.dp) else (if (focused) 140.dp else 125.dp), anim, label = "w",
+    )
+    val h by animateDpAsState(
+        if (small) (if (focused) 76.dp else 68.dp) else (if (focused) 103.dp else 91.dp), anim, label = "h",
+    )
     val holdProgress by animateFloatAsState(
         if (holding) 1f else 0f,
         if (holding) tween(2000, easing = LinearEasing) else tween(150),
         label = "hold",
     )
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(if (small) 12.dp else 15.dp)
     val top = app.tint.copy(alpha = 0.72f)
     val bottom = lerp(app.tint, Color.Black, 0.6f).copy(alpha = 0.5f)
     Box(
@@ -254,13 +259,14 @@ fun GlassFavoriteTile(
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = if (focused) 0.18f else 0.1f), Color.Transparent), endY = 120f)
             )
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (focused) 42.dp else 38.dp))
-            T(app.label, 14, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 7.dp)) {
+            val iconSize = if (small) (if (focused) 32.dp else 28.dp) else (if (focused) 42.dp else 38.dp)
+            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
+            T(app.label, if (small) 11 else 14, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
         }
         if (holdProgress > 0.15f || ready) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-                T(if (ready) "Solte para editar" else "Editar favorito…", 13, weight = FontWeight.SemiBold)
+                T(if (ready) "Solte para editar" else "Editar favorito…", if (small) 10 else 13, weight = FontWeight.SemiBold)
             }
             Box(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth(holdProgress).height(4.dp).background(accent)
@@ -471,6 +477,25 @@ fun WifiGlyph(c: Color, bars: Int) {
             )
         }
         drawCircle(if (shown >= 1) c else c.copy(alpha = 0.3f), radius = s * 0.07f, center = center)
+    }
+}
+
+@Composable
+fun StarGlyph(c: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val s = size.width
+        val cx = s / 2f
+        val cy = s * 0.53f
+        val p = Path()
+        for (i in 0 until 10) {
+            val r = if (i % 2 == 0) s * 0.46f else s * 0.2f
+            val a = (-90f + i * 36f) * PI.toFloat() / 180f
+            val x = cx + r * cos(a)
+            val y = cy + r * sin(a)
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+        drawPath(p, c, style = Stroke(width = s * 0.08f, join = StrokeJoin.Round))
     }
 }
 

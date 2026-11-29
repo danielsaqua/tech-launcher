@@ -41,7 +41,9 @@ import java.time.format.DateTimeFormatter
 fun HomeScreen(state: UiState, weather: Weather?) {
     val ctx = LocalContext.current
     val accent = state.accent
-    val favApps = state.favorites.mapNotNull { p -> state.apps.firstOrNull { it.pkg == p } }
+    val allFav = state.favorites.mapNotNull { p -> state.apps.firstOrNull { it.pkg == p } }
+    val favApps = allFav.take(FAV_MAIN_ROW)
+    val favApps2 = allFav.drop(FAV_MAIN_ROW).take(FAV_SECOND_ROW)
     val counts = remember(state.apps) { Prefs(ctx).launchCounts() }
     val trayApps = state.apps
         .filter { it.pkg !in state.favorites }
@@ -87,7 +89,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
 
             if (favApps.isEmpty()) {
                 T(
@@ -96,7 +98,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 )
             }
             LazyRow(
-                Modifier.fillMaxWidth().height(126.dp),
+                Modifier.fillMaxWidth().height(120.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
@@ -107,6 +109,24 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                         if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
                         onLongPress = { state.startReplacing(app.pkg) },
                     ) { AppRepository.launch(ctx, app.pkg) }
+                }
+            }
+
+            // segunda linha de favoritos (menores, até 8)
+            if (favApps2.isNotEmpty()) {
+                LazyRow(
+                    Modifier.fillMaxWidth().height(92.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                ) {
+                    itemsIndexed(favApps2, key = { _, a -> a.pkg }) { _, app ->
+                        GlassFavoriteTile(
+                            app, accent, Modifier,
+                            onLongPress = { state.startReplacing(app.pkg) },
+                            small = true,
+                        ) { AppRepository.launch(ctx, app.pkg) }
+                    }
                 }
             }
 
@@ -144,6 +164,10 @@ fun HomeScreen(state: UiState, weather: Weather?) {
         GlassSideBar {
             SideItem("Início", accent, active = true, rightTarget = toFav, onClick = {}) { HomeGlyph(it) }
             SideItem("Todos os apps", accent, rightTarget = toFav, onClick = { state.screen = Screen.ALL_APPS }) { AllAppsGlyph(it) }
+            SideItem("Favoritos", accent, rightTarget = toFav, onClick = {
+                state.settingsTab = SettingsTab.FAVORITES
+                state.screen = Screen.SETTINGS
+            }) { StarGlyph(it) }
             SideItem("Otimizar", accent, rightTarget = toFav, onClick = { state.screen = Screen.OPTIMIZE }) { BoltGlyph(it) }
             SideItem("Tela", accent, rightTarget = toFav, onClick = { state.screen = Screen.DISPLAY }) { SunGlyph(it) }
             val netLabel = when {
