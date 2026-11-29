@@ -63,6 +63,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -220,6 +221,7 @@ fun GlassFavoriteTile(
     val shape = RoundedCornerShape(if (small) 12.dp else 15.dp)
     val top = app.tint.copy(alpha = 0.72f)
     val bottom = lerp(app.tint, Color.Black, 0.6f).copy(alpha = 0.5f)
+    Box(Modifier.zIndex(if (focused) 2f else 0f)) {
     Box(
         modifier
             .size(w, h)
@@ -259,10 +261,21 @@ fun GlassFavoriteTile(
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = if (focused) 0.18f else 0.1f), Color.Transparent), endY = 120f)
             )
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (small) 4.dp else 7.dp)) {
-            val iconSize = if (small) (if (focused) 32.dp else 28.dp) else (if (focused) 42.dp else 38.dp)
-            Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(iconSize))
-            T(app.label, if (small) 11 else 14, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
+        val banner = app.banner
+        if (!small && banner != null) {
+            // arte de TV do app (logo) ocupando o bloco todo
+            Image(bitmap = banner, contentDescription = app.label, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else if (!small) {
+            // sem arte de TV: o ícone grande ocupa o bloco
+            Image(
+                bitmap = app.icon, contentDescription = app.label,
+                modifier = Modifier.fillMaxSize().padding(12.dp), contentScale = ContentScale.Fit,
+            )
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(if (focused) 32.dp else 28.dp))
+                T(app.label, 11, weight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
+            }
         }
         if (holdProgress > 0.15f || ready) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
@@ -272,6 +285,20 @@ fun GlassFavoriteTile(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth(holdProgress).height(4.dp).background(accent)
             )
         }
+    }
+    if (!small && focused) {
+        val balloon = RoundedCornerShape(9.dp)
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .floatingBelow(8.dp)
+                .shadow(12.dp, balloon, ambientColor = accent, spotColor = accent)
+                .clip(balloon)
+                .background(Color(0xE628160A))
+                .border(1.dp, accent.copy(alpha = 0.85f), balloon)
+                .padding(horizontal = 12.dp, vertical = 5.dp)
+        ) { T(app.label, 15, weight = FontWeight.SemiBold, maxLines = 1) }
+    }
     }
 }
 
@@ -351,6 +378,13 @@ fun Modifier.floatingAbove(gap: Dp): Modifier = this.layout { measurable, _ ->
     val p = measurable.measure(Constraints())
     val g = gap.roundToPx()
     layout(0, 0) { p.place(-p.width / 2, -p.height - g) }
+}
+
+/** Igual ao floatingAbove, mas abaixo do elemento. */
+fun Modifier.floatingBelow(gap: Dp): Modifier = this.layout { measurable, _ ->
+    val p = measurable.measure(Constraints())
+    val g = gap.roundToPx()
+    layout(0, 0) { p.place(-p.width / 2, g) }
 }
 
 // ------------------------------------------------------------------ barra lateral

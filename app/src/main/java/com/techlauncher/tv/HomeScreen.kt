@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
@@ -97,18 +99,19 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                     13, Color.White.copy(alpha = 0.8f),
                 )
             }
-            LazyRow(
-                Modifier.fillMaxWidth().height(120.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                Modifier.fillMaxWidth().height(120.dp).zIndex(1f).padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
             ) {
-                itemsIndexed(favApps, key = { _, a -> a.pkg }) { i, app ->
-                    GlassFavoriteTile(
-                        app, accent,
-                        if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                        onLongPress = { state.startReplacing(app.pkg) },
-                    ) { AppRepository.launch(ctx, app.pkg) }
+                favApps.forEachIndexed { i, app ->
+                    key(app.pkg) {
+                        GlassFavoriteTile(
+                            app, accent,
+                            if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                            onLongPress = { state.startReplacing(app.pkg) },
+                        ) { AppRepository.launch(ctx, app.pkg) }
+                    }
                 }
             }
 

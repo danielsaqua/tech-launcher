@@ -15,7 +15,7 @@ android {
         // No GitHub, cada compilação ganha um número maior (para a atualização automática)
         val build = System.getenv("VC")?.toIntOrNull() ?: 100
         versionCode = build
-        versionName = "2.4 (build $build)"
+        versionName = "2.5 (build $build)"
     }
 
     signingConfigs {
