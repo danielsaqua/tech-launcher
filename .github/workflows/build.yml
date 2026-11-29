@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,6 +20,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Numero da versao
+        run: echo "VC=$((GITHUB_RUN_NUMBER + 100))" >> $GITHUB_ENV
+
       - name: Compilar
         run: |
           chmod +x gradlew
@@ -26,3 +32,11 @@ jobs:
         with:
           name: TechLauncher-APK
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Publicar versao (para a atualizacao automatica)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VC }}
+          name: Tech Launcher build ${{ env.VC }}
+          files: app/build/outputs/apk/release/app-release.apk
+          make_latest: true
