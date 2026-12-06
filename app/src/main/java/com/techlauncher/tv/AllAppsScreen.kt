@@ -132,7 +132,7 @@ fun AllAppsScreen(state: UiState) {
 }
 
 @Composable
-private fun AppCard(
+fun AppCard(
     app: AppEntry,
     accent: Color,
     isFav: Boolean,
@@ -194,6 +194,7 @@ fun ReplaceFavoriteScreen(state: UiState) {
     val accent = state.accent
     val oldPkg = state.replacing
     val oldApp = state.apps.firstOrNull { it.pkg == oldPkg }
+    val oldLabel = oldApp?.label ?: state.folders.firstOrNull { "folder:" + it.id == oldPkg }?.let { "📁 " + it.name } ?: ""
     val candidates = state.apps.filter { it.pkg !in state.favorites }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -219,7 +220,7 @@ fun ReplaceFavoriteScreen(state: UiState) {
         ) {
             val pos = if (oldPkg != null) state.favorites.indexOf(oldPkg) else -1
             Column {
-                T("Editar favorito: ${oldApp?.label ?: ""}", 26, weight = FontWeight.SemiBold, maxLines = 1)
+                T("Editar favorito: $oldLabel", 26, weight = FontWeight.SemiBold, maxLines = 1)
                 T(
                     "Posição ${pos + 1} de ${state.favorites.size} · mova ou escolha abaixo o app que entra no lugar",
                     13, accent,

@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -209,6 +210,41 @@ object WallpaperStore {
 
 private data class WallImage(val key: String, val image: ImageBitmap?)
 
+/** Cor de destaque tirada do papel de parede: a cor viva que mais aparece, clareada para ler bem no vidro escuro. */
+object AutoColor {
+    fun from(img: ImageBitmap): Color = try {
+        val src = img.asAndroidBitmap()
+        val small = Bitmap.createScaledBitmap(src, 64, 36, true)
+        var x = 0.0
+        var y = 0.0
+        var weight = 0.0
+        val hsv = FloatArray(3)
+        for (py in 0 until small.height) {
+            for (px in 0 until small.width) {
+                android.graphics.Color.colorToHSV(small.getPixel(px, py), hsv)
+                val s = hsv[1]
+                val v = hsv[2]
+                if (s < 0.25f || v < 0.25f) continue
+                val w = (s * v).toDouble()
+                val rad = Math.toRadians(hsv[0].toDouble())
+                x += Math.cos(rad) * w
+                y += Math.sin(rad) * w
+                weight += w
+            }
+        }
+        if (small !== src) small.recycle()
+        if (weight < 3.0) {
+            Color(0xFFFFC46B)
+        } else {
+            var hue = Math.toDegrees(Math.atan2(y, x)).toFloat()
+            if (hue < 0) hue += 360f
+            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.55f, 1f)))
+        }
+    } catch (e: Throwable) {
+        Color(0xFFFFC46B)
+    }
+}
+
 /** Fundo da tela: foto (com sombra para leitura) ou o fundo tecnológico. Troca com transição suave. */
 @Composable
 fun WallpaperLayer(state: UiState, dimmed: Boolean = false) {
@@ -227,6 +263,9 @@ fun WallpaperLayer(state: UiState, dimmed: Boolean = false) {
     LaunchedEffect(resolved, state.wallVersion) {
         val r = resolved ?: return@LaunchedEffect
         val img = withContext(Dispatchers.IO) { WallpaperStore.load(ctx, r) }
+        // cor de destaque automática: tirada da imagem (fundo tecnológico = ciano)
+        val auto = withContext(Dispatchers.Default) { if (img == null) Color(0xFF4FD1FF) else AutoColor.from(img) }
+        state.autoAccent = auto
         current = WallImage(r + "#" + state.wallVersion, img)
     }
     Crossfade(targetState = current, animationSpec = tween(1400), label = "wall") { w ->

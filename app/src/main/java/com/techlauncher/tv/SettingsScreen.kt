@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 enum class SettingsTab(val label: String) {
     GENERAL("Geral"),
     FAVORITES("Favoritos"),
+    FOLDERS("Pastas"),
     WALLPAPER("Papel de parede"),
     REMOTE("Controle remoto"),
     KEYBOARD("Teclado"),
@@ -119,6 +120,7 @@ fun SettingsPanel(state: UiState) {
                         when (state.settingsTab) {
                             SettingsTab.GENERAL -> GeneralTab(state)
                             SettingsTab.FAVORITES -> FavoritesTab(state)
+                            SettingsTab.FOLDERS -> FoldersTab(state)
                             SettingsTab.WALLPAPER -> WallpaperPanel(state)
                             SettingsTab.REMOTE -> RemotePanel(state)
                             SettingsTab.KEYBOARD -> KeyboardTab(state)
@@ -174,13 +176,15 @@ private fun GeneralTab(state: UiState) {
     var cityText by remember { mutableStateOf(state.city) }
     PanelScaffold("Geral", "Cor, clima e modo relógio", accent, {}) { first ->
         T("Cor de destaque", 15, weight = FontWeight.Medium)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TvButton("Automática", accent, Modifier.focusRequester(first), selected = state.accentIndex == ACCENT_AUTO) {
+                state.updateAccent(ACCENT_AUTO)
+            }
             ACCENTS.forEachIndexed { i, c ->
-                ColorDot(c, selected = i == state.accentIndex, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) {
-                    state.updateAccent(i)
-                }
+                ColorDot(c, selected = i == state.accentIndex) { state.updateAccent(i) }
             }
         }
+        T("\"Automática\" pega a cor do papel de parede (âmbar na praia, azul à noite…).", 12, SOFT_TEXT)
 
         Line()
         T("Cidade do clima", 15, weight = FontWeight.Medium)
@@ -215,7 +219,11 @@ private fun GeneralTab(state: UiState) {
 @Composable
 private fun FavoritesTab(state: UiState) {
     val accent = state.accent
-    val favApps = state.favorites.mapNotNull { p -> state.apps.firstOrNull { it.pkg == p } }
+    // apps e pastas na ordem da tela inicial: (chave, nome)
+    val favApps = state.favorites.mapNotNull { p ->
+        if (p.startsWith("folder:")) state.folders.firstOrNull { "folder:" + it.id == p }?.let { p to "📁 " + it.name }
+        else state.apps.firstOrNull { it.pkg == p }?.let { p to it.label }
+    }
     PanelScaffold("Favoritos", "Os apps grandes da tela inicial", accent, {}) { first ->
         T(
             "Dica: na tela inicial, segure OK por 2 segundos num favorito para mover, trocar ou remover.",
@@ -229,15 +237,15 @@ private fun FavoritesTab(state: UiState) {
         Line()
         T("Ordem atual (${favApps.size} de $MAX_FAVORITES)", 15, weight = FontWeight.Medium)
         if (favApps.isEmpty()) T("Nenhum favorito.", 13, SOFT_TEXT)
-        favApps.forEachIndexed { i, app ->
+        favApps.forEachIndexed { i, (key, label) ->
             if (i == 0) T("Linha principal (blocos grandes, até $FAV_MAIN_ROW)", 12, accent, FontWeight.SemiBold)
             if (i == FAV_MAIN_ROW) T("Segunda linha (blocos menores, até $FAV_SECOND_ROW)", 12, accent, FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 T("${i + 1}.", 14, accent, FontWeight.SemiBold)
-                T(app.label, 14, modifier = Modifier.weight(1f), maxLines = 1)
-                if (i > 0) TvButton("▲", accent) { state.moveFavorite(app.pkg, -1) }
-                if (i < favApps.lastIndex) TvButton("▼", accent) { state.moveFavorite(app.pkg, 1) }
-                TvButton("Trocar", accent) { state.startReplacing(app.pkg) }
+                T(label, 14, modifier = Modifier.weight(1f), maxLines = 1)
+                if (i > 0) TvButton("▲", accent) { state.moveFavorite(key, -1) }
+                if (i < favApps.lastIndex) TvButton("▼", accent) { state.moveFavorite(key, 1) }
+                TvButton("Trocar", accent) { state.startReplacing(key) }
             }
         }
     }
@@ -415,6 +423,9 @@ private fun PhoneTab(state: UiState) {
             "• Setas e OK (com Voltar e Início logo abaixo).\n" +
                 "• Volume + e − (segure para mudar rápido).\n" +
                 "• Liga/Desliga: coloca a Mi Box para dormir ou acorda.\n" +
+                "• ⌨️ Digitar na TV pelo teclado do celular.\n" +
+                "• 📦 Instalar um APK que está no celular.\n" +
+                "• 🖼 Mandar uma foto da galeria para virar o papel de parede.\n" +
                 "• Abrir qualquer app da TV.",
             12, SOFT_TEXT,
         )

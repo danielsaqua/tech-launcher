@@ -12,12 +12,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
-enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK, SETUP, WEATHER }
+enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK, SETUP, WEATHER, FOLDER, FOLDER_EDIT }
 
 /** Favoritos: linha principal (grandes) + segunda linha (menores). */
 const val FAV_MAIN_ROW = 6
 const val FAV_SECOND_ROW = 8
 const val MAX_FAVORITES = FAV_MAIN_ROW + FAV_SECOND_ROW
+
+/** Cor de destaque "Automática": tirada do papel de parede. */
+const val ACCENT_AUTO = -1
+
+/** Avisos vindos do controle pelo celular (servidor roda fora da tela). */
+object RemoteEvents {
+    val wallpaper = androidx.compose.runtime.mutableStateOf<String?>(null)
+}
 
 val ACCENTS = listOf(
     Color(0xFFFFC46B), // âmbar (combina com o design de vidro)
@@ -72,6 +80,9 @@ class Prefs(ctx: Context) {
     var sleepAt: Long
         get() = sp.getLong("sleep_at", 0L)
         set(v) = sp.edit().putLong("sleep_at", v).apply()
+    var foldersJson: String
+        get() = sp.getString("folders", "[]")!!
+        set(v) = sp.edit().putString("folders", v).apply()
     var repo: String
         get() = sp.getString("repo", "danielsaqua/tech-launcher")!!
         set(v) = sp.edit().putString("repo", v).apply()
@@ -132,7 +143,25 @@ class UiState(val prefs: Prefs) {
     var warm by mutableIntStateOf(prefs.warmLevel)
         private set
 
-    val accent: Color get() = ACCENTS[accentIndex.coerceIn(0, ACCENTS.lastIndex)]
+    /** Cor calculada do papel de parede (usada quando a cor de destaque é "Automática"). */
+    var autoAccent by mutableStateOf(Color(0xFFFFC46B))
+
+    val accent: Color
+        get() = if (accentIndex == ACCENT_AUTO) autoAccent else ACCENTS[accentIndex.coerceIn(0, ACCENTS.lastIndex)]
+
+    // ---- pastas
+    var folders by mutableStateOf(FolderStore.load(prefs))
+        private set
+    fun updateFolders(v: List<Folder>) {
+        folders = v
+        FolderStore.save(prefs, v)
+        // pasta apagada sai dos favoritos
+        val ids = v.map { "folder:" + it.id }.toSet()
+        val cleaned = favorites.filter { !it.startsWith("folder:") || it in ids }
+        if (cleaned.size != favorites.size) updateFavorites(cleaned)
+    }
+    var openFolder by mutableStateOf<String?>(null)
+    var editFolder by mutableStateOf<String?>(null)
 
     fun updateFavorites(v: List<String>) { favorites = v; prefs.favorites = v }
     /** Tira se já for favorito; senão adiciona no fim (primeira linha até 6, depois a segunda linha, até 8). */

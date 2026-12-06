@@ -138,6 +138,17 @@ object PhoneRemote {
                     if (l.isEmpty()) break
                     if (l.lowercase().startsWith("content-length:")) len = l.substringAfter(":").trim().toIntOrNull() ?: 0
                 }
+                val path0 = target.substringBefore('?')
+                // envio de arquivo (APK ou foto): grava direto num arquivo, sem guardar na memória
+                if (path0.endsWith("/api/install") || path0.endsWith("/api/wallpaper")) {
+                    val out = s.getOutputStream()
+                    if (!path0.startsWith("/" + token(svc) + "/")) {
+                        send(out, 404, "text/plain", ByteArray(0)); return
+                    }
+                    val result = receiveFile(svc, input, len, path0.endsWith("/api/install"))
+                    send(out, 200, "application/json; charset=utf-8", result.toByteArray(Charsets.UTF_8))
+                    return
+                }
                 val body = if (len in 1..100_000) {
                     val b = ByteArray(len)
                     var r = 0
@@ -169,6 +180,42 @@ object PhoneRemote {
                 }
             }
         } catch (e: Exception) {
+        }
+    }
+
+    // ---------------------------------------------------------------- arquivos enviados
+
+    private fun receiveFile(svc: KeyMapService, input: InputStream, len: Int, isApk: Boolean): String {
+        if (len <= 0 || len > 400_000_000) return JSONObject().put("ok", false).put("msg", "Arquivo vazio ou grande demais.").toString()
+        val dir = java.io.File(svc.cacheDir, if (isApk) "updates" else "incoming").apply { mkdirs() }
+        val file = java.io.File(dir, if (isApk) "celular-${System.currentTimeMillis()}.apk" else "foto-${System.currentTimeMillis()}")
+        try {
+            file.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024)
+                var left = len
+                while (left > 0) {
+                    val n = input.read(buf, 0, minOf(buf.size, left))
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    left -= n
+                }
+            }
+        } catch (e: Exception) {
+            file.delete()
+            return JSONObject().put("ok", false).put("msg", "O envio foi interrompido. Tente de novo.").toString()
+        }
+        return if (isApk) {
+            onMain { Updater.install(svc, file, self = false) }
+            JSONObject().put("ok", true).put("msg", "Recebido! Confirme a instalação na TV.").toString()
+        } else {
+            val name = WallpaperStore.add(svc, android.net.Uri.fromFile(file))
+            file.delete()
+            if (name == null) {
+                JSONObject().put("ok", false).put("msg", "Não consegui abrir essa foto.").toString()
+            } else {
+                onMain { RemoteEvents.wallpaper.value = "photo:$name" }
+                JSONObject().put("ok", true).put("msg", "Pronto! A foto já é o papel de parede.").toString()
+            }
         }
     }
 

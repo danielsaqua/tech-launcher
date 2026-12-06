@@ -159,6 +159,16 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
         }
     }
 
+    // Foto enviada pelo celular vira o papel de parede
+    val sentWallpaper = RemoteEvents.wallpaper.value
+    LaunchedEffect(sentWallpaper) {
+        if (sentWallpaper != null) {
+            state.updateWallMode(sentWallpaper)
+            state.wallVersion++
+            RemoteEvents.wallpaper.value = null
+        }
+    }
+
     // Modo relógio: liga depois de X minutos sem usar o controle
     LaunchedEffect(state.saverMinutes) {
         while (true) {
@@ -189,6 +199,8 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
             Screen.QUICK -> QuickPanel(state)
             Screen.SETUP -> SetupPanel(state)
             Screen.WEATHER -> WeatherScreen(state, weather)
+            Screen.FOLDER -> FolderScreen(state)
+            Screen.FOLDER_EDIT -> FolderEditScreen(state)
         }
         AnimatedVisibility(
             visible = state.saverActive,

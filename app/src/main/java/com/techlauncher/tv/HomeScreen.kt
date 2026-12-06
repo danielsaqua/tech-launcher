@@ -43,7 +43,11 @@ import java.time.format.DateTimeFormatter
 fun HomeScreen(state: UiState, weather: Weather?) {
     val ctx = LocalContext.current
     val accent = state.accent
-    val allFav = state.favorites.mapNotNull { p -> state.apps.firstOrNull { it.pkg == p } }
+    // favoritos podem ser apps ou pastas ("folder:<id>")
+    val allFav: List<Any> = state.favorites.mapNotNull { p ->
+        if (p.startsWith("folder:")) state.folders.firstOrNull { "folder:" + it.id == p }
+        else state.apps.firstOrNull { it.pkg == p }
+    }
     val favApps = allFav.take(FAV_MAIN_ROW)
     val favApps2 = allFav.drop(FAV_MAIN_ROW).take(FAV_SECOND_ROW)
     val counts = remember(state.apps) { Prefs(ctx).launchCounts() }
@@ -97,13 +101,9 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                favApps.forEachIndexed { i, app ->
-                    key(app.pkg) {
-                        GlassFavoriteTile(
-                            app, accent,
-                            if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                            onLongPress = { state.startReplacing(app.pkg) },
-                        ) { AppRepository.launch(ctx, app.pkg) }
+                favApps.forEachIndexed { i, item ->
+                    key(favKey(item)) {
+                        FavoriteItem(state, item, if (i == 0) Modifier.focusRequester(firstFocus) else Modifier, small = false)
                     }
                 }
             }
@@ -116,12 +116,8 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                     verticalAlignment = Alignment.CenterVertically,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                 ) {
-                    itemsIndexed(favApps2, key = { _, a -> a.pkg }) { _, app ->
-                        GlassFavoriteTile(
-                            app, accent, Modifier,
-                            onLongPress = { state.startReplacing(app.pkg) },
-                            small = true,
-                        ) { AppRepository.launch(ctx, app.pkg) }
+                    itemsIndexed(favApps2, key = { _, a -> favKey(a) }) { _, item ->
+                        FavoriteItem(state, item, Modifier, small = true)
                     }
                 }
             }
@@ -209,5 +205,33 @@ private fun HomeSideBar(state: UiState, toFav: FocusRequester, toTray: FocusRequ
                 state.screen = Screen.SETTINGS
             },
         ) { GearGlyph(it) }
+    }
+}
+
+private fun favKey(item: Any): String = when (item) {
+    is Folder -> "folder:" + item.id
+    is AppEntry -> item.pkg
+    else -> item.toString()
+}
+
+/** Um favorito da tela inicial: app ou pasta. */
+@Composable
+private fun FavoriteItem(state: UiState, item: Any, modifier: Modifier, small: Boolean) {
+    val ctx = LocalContext.current
+    val accent = state.accent
+    when (item) {
+        is AppEntry -> GlassFavoriteTile(
+            item, accent, modifier,
+            onLongPress = { state.startReplacing(item.pkg) },
+            small = small,
+        ) { AppRepository.launch(ctx, item.pkg) }
+        is Folder -> FolderTile(
+            item, state.apps, accent, modifier,
+            small = small,
+            onLongPress = { state.startReplacing("folder:" + item.id) },
+        ) {
+            state.openFolder = item.id
+            state.screen = Screen.FOLDER
+        }
     }
 }

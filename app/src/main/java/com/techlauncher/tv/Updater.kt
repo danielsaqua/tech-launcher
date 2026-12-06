@@ -170,12 +170,12 @@ object Updater {
      * Assim o Android não volta a bloquear a acessibilidade ("configuração restrita") depois da atualização.
      * Se falhar, cai no instalador comum.
      */
-    fun install(ctx: Context, apk: File) {
+    fun install(ctx: Context, apk: File, self: Boolean = true) {
         try {
             val pi = ctx.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            params.setAppPackageName(ctx.packageName)
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
+            if (self) params.setAppPackageName(ctx.packageName)
+            if (self && android.os.Build.VERSION.SDK_INT >= 31) {
                 params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             val id = pi.createSession(params)
