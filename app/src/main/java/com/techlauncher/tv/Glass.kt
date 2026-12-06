@@ -89,16 +89,25 @@ private fun glassBrush() = Brush.linearGradient(listOf(GLASS_TOP, GLASS_BOTTOM))
 // ------------------------------------------------------------------ clima
 
 @Composable
-fun GlassWeatherCard(w: Weather?) {
+fun GlassWeatherCard(w: Weather?, accent: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(19.dp)
+    var focused by remember { mutableStateOf(false) }
+    val focusAnim = animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 420f), label = "wcard")
     Row(
         Modifier
             .width(290.dp)
             .height(120.dp)
-            .softGlow(GLOW, 19.dp, spread = 14.dp) { 0.7f }
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .graphicsLayer {
+                val f = focusAnim.value
+                scaleX = 1f + 0.05f * f
+                scaleY = 1f + 0.05f * f
+            }
+            .softGlow(if (focused) accent else GLOW, 19.dp, spread = 14.dp) { 0.7f + 0.3f * focusAnim.value }
             .clip(shape)
             .background(glassBrush())
-            .border(1.dp, GLASS_BORDER, shape)
+            .border(if (focused) 2.dp else 1.dp, if (focused) accent else GLASS_BORDER, shape)
             .padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(15.dp),

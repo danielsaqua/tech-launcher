@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 
-enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK, SETUP }
+enum class Screen { HOME, ALL_APPS, OPTIMIZE, DISPLAY, SETTINGS, REPLACE_FAVORITE, REMOTE, WALLPAPER, QUICK, SETUP, WEATHER }
 
 /** Favoritos: linha principal (grandes) + segunda linha (menores). */
 const val FAV_MAIN_ROW = 6
@@ -75,6 +75,21 @@ class Prefs(ctx: Context) {
     var repo: String
         get() = sp.getString("repo", "danielsaqua/tech-launcher")!!
         set(v) = sp.edit().putString("repo", v).apply()
+
+    /** Papel de parede por horário: o de dia e o de noite ("beach", "beach_night", "tech" ou "photo:<arquivo>"). */
+    var wallDay: String
+        get() = sp.getString("wall_day", "beach")!!
+        set(v) = sp.edit().putString("wall_day", v).apply()
+    var wallNight: String
+        get() = sp.getString("wall_night", "beach_night")!!
+        set(v) = sp.edit().putString("wall_night", v).apply()
+    /** nascer e pôr do sol (minutos desde a meia-noite), vindos do clima */
+    var sunriseMin: Int
+        get() = sp.getInt("sunrise_min", 360)
+        set(v) = sp.edit().putInt("sunrise_min", v).apply()
+    var sunsetMin: Int
+        get() = sp.getInt("sunset_min", 1080)
+        set(v) = sp.edit().putInt("sunset_min", v).apply()
 
     /** Quantas vezes cada app foi aberto pelo launcher (para a bandeja de mais usados). */
     fun launchCounts(): Map<String, Int> = try {

@@ -30,6 +30,7 @@ class KeyMapService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        PhoneRemote.start(this)
         // Retoma um timer que estava ligado
         val at = Prefs(this).sleepAt
         if (at > System.currentTimeMillis()) scheduleSleep(at) else Prefs(this).sleepAt = 0L
@@ -116,6 +117,7 @@ class KeyMapService : AccessibilityService() {
         handler.removeCallbacks(sleepRunnable)
         handler.removeCallbacks(warnRunnable)
         if (instance === this) instance = null
+        PhoneRemote.stop()
         super.onDestroy()
     }
 

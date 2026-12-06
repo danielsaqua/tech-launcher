@@ -12,6 +12,30 @@ import android.view.inputmethod.EditorInfo
 class TvKeyboardService : InputMethodService() {
     private var view: KeyboardView? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    /** Há um campo de texto aberto com este teclado na tela. */
+    fun canType(): Boolean = isInputViewShown && currentInputConnection != null
+
+    fun commitFromPhone(s: String) = commit(s)
+
+    fun refreshView() {
+        view?.refreshText()
+    }
+
+    fun currentText(): String {
+        val ic = currentInputConnection ?: return ""
+        return (ic.getTextBeforeCursor(200, 0) ?: "").toString() + (ic.getTextAfterCursor(200, 0) ?: "")
+    }
+
     override fun onCreateInputView(): View {
         val v = KeyboardView(this)
         view = v
@@ -109,6 +133,9 @@ class TvKeyboardService : InputMethodService() {
     }
 
     companion object {
+        @Volatile
+        var instance: TvKeyboardService? = null
+
         fun component(ctx: Context) = ComponentName(ctx, TvKeyboardService::class.java)
 
         fun isDefault(ctx: Context): Boolean {

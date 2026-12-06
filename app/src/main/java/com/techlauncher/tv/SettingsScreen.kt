@@ -49,6 +49,7 @@ enum class SettingsTab(val label: String) {
     WALLPAPER("Papel de parede"),
     REMOTE("Controle remoto"),
     KEYBOARD("Teclado"),
+    PHONE("Celular"),
     BACKUP("Backup e permissões"),
     UPDATE("Atualização"),
     SYSTEM("Sistema"),
@@ -121,6 +122,7 @@ fun SettingsPanel(state: UiState) {
                             SettingsTab.WALLPAPER -> WallpaperPanel(state)
                             SettingsTab.REMOTE -> RemotePanel(state)
                             SettingsTab.KEYBOARD -> KeyboardTab(state)
+                            SettingsTab.PHONE -> PhoneTab(state)
                             SettingsTab.BACKUP -> SetupPanel(state)
                             SettingsTab.UPDATE -> UpdateTab(state)
                             SettingsTab.SYSTEM -> SystemTab(state)
@@ -354,6 +356,67 @@ private fun KeyboardTab(state: UiState) {
             "ime enable com.techlauncher.tv/.TvKeyboardService\n" +
                 "ime set com.techlauncher.tv/.TvKeyboardService",
             11, CODE_TEXT, mono = true,
+        )
+    }
+}
+
+@Composable
+private fun PhoneTab(state: UiState) {
+    val ctx = LocalContext.current
+    val accent = state.accent
+    var enabled by remember { mutableStateOf(PhoneRemote.isEnabled(ctx)) }
+    var url by remember { mutableStateOf(PhoneRemote.url(ctx)) }
+    var running by remember { mutableStateOf(PhoneRemote.running) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2000)
+            url = PhoneRemote.url(ctx)
+            running = PhoneRemote.running
+        }
+    }
+    PanelScaffold("Controle pelo celular", "Use o celular como controle e teclado da TV", accent, {}) { first ->
+        TvButton(if (enabled) "Ligado" else "Desligado", accent, Modifier.focusRequester(first), selected = enabled) {
+            enabled = !enabled
+            PhoneRemote.setEnabled(ctx, enabled)
+            running = PhoneRemote.running
+        }
+        if (enabled) {
+            if (KeyMapService.instance == null) {
+                T("Precisa do serviço do controle ligado (aba Backup e permissões).", 13, Color(0xFFFF8A65))
+            } else if (url == null) {
+                T("A TV está sem rede no momento.", 13, Color(0xFFFF8A65))
+            } else {
+                T("No celular, conectado ao mesmo Wi-Fi da TV, abra no navegador:", 13, SOFT_TEXT)
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x40000000))
+                        .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(16.dp)
+                ) {
+                    T(url ?: "", 26, accent, FontWeight.SemiBold, maxLines = 1)
+                }
+                T(
+                    if (running) "Pronto para conectar." else "Iniciando… (se não iniciar, desligue e ligue de novo)",
+                    12, SOFT_TEXT,
+                )
+                T(
+                    "Dica: no celular, use \"Adicionar à tela inicial\" no menu do navegador para abrir como um app.",
+                    12, SOFT_TEXT,
+                )
+                TvButton("Gerar novo código", accent) {
+                    PhoneRemote.newToken(ctx)
+                    url = PhoneRemote.url(ctx)
+                }
+                T("O código no fim do endereço impede que outras pessoas da rede usem sem saber.", 11, SOFT_TEXT)
+            }
+        }
+
+        Line()
+        T("O que dá para fazer pelo celular", 15, weight = FontWeight.Medium)
+        T(
+            "• Setas, OK, Voltar e Início.\n" +
+                "• Play/Pause, avançar, voltar, volume e mudo.\n" +
+                "• Digitar na TV com o teclado do celular (com um campo de texto aberto e o teclado do Tech Launcher ativo).\n" +
+                "• Abrir qualquer app da TV.",
+            12, SOFT_TEXT,
         )
     }
 }

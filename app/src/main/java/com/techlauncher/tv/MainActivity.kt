@@ -131,7 +131,11 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
     LaunchedEffect(state.city) {
         while (true) {
             val w = withContext(Dispatchers.IO) { WeatherApi.fetch(state.city) }
-            if (w != null) weather = w
+            if (w != null) {
+                weather = w
+                state.prefs.sunriseMin = w.sunriseMin
+                state.prefs.sunsetMin = w.sunsetMin
+            }
             delay(if (w != null) 30 * 60 * 1000L else 60 * 1000L)
         }
     }
@@ -184,6 +188,7 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
             Screen.WALLPAPER -> WallpaperPanel(state)
             Screen.QUICK -> QuickPanel(state)
             Screen.SETUP -> SetupPanel(state)
+            Screen.WEATHER -> WeatherScreen(state, weather)
         }
         AnimatedVisibility(
             visible = state.saverActive,

@@ -70,7 +70,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassWeatherCard(weather)
+                GlassWeatherCard(weather, accent) { state.screen = Screen.WEATHER }
                 Box(contentAlignment = Alignment.BottomCenter) {
                     AnalogClock(160.dp, accent)
                     if (state.sleepAt > System.currentTimeMillis()) {

@@ -13,6 +13,7 @@ import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -51,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,15 +68,69 @@ object WallpaperStore {
 
     /** Qual fundo usar agora: "beach", "tech" ou "photo:<arquivo>". */
     fun resolve(ctx: Context, mode: String): String {
-        if (mode != "daily") return mode
-        val options = listOf("beach", "tech") + photos(ctx).map { "photo:" + it.name }
-        return options[LocalDate.now().dayOfYear % options.size]
+        return when (mode) {
+            "daily" -> {
+                val options = listOf("beach", "beach_night", "tech") + photos(ctx).map { "photo:" + it.name }
+                options[LocalDate.now().dayOfYear % options.size]
+            }
+            "time" -> {
+                val p = Prefs(ctx)
+                if (isNight(p)) p.wallNight else p.wallDay
+            }
+            else -> mode
+        }
+    }
+
+    /** Noite = entre o pôr do sol e o nascer do sol (vindos do clima; padrão 18h–6h). */
+    fun isNight(p: Prefs): Boolean {
+        val now = java.time.LocalTime.now()
+        val m = now.hour * 60 + now.minute
+        return m < p.sunriseMin || m >= p.sunsetMin
+    }
+
+    /** Versão noturna da praia: escurece, puxa para o azul e acende algumas estrelas. */
+    private fun nightBeach(ctx: Context): ImageBitmap? {
+        val src = BitmapFactory.decodeResource(ctx.resources, R.drawable.wall_beach) ?: return null
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        val cm = android.graphics.ColorMatrix(
+            floatArrayOf(
+                0.22f, 0.05f, 0.02f, 0f, 2f,
+                0.04f, 0.26f, 0.06f, 0f, 8f,
+                0.06f, 0.14f, 0.55f, 0f, 26f,
+                0f, 0f, 0f, 1f, 0f,
+            )
+        )
+        canvas.drawBitmap(src, 0f, 0f, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(cm) })
+        val star = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val rnd = java.util.Random(7)
+        repeat(90) {
+            val x = rnd.nextFloat() * out.width
+            val y = rnd.nextFloat() * out.height * 0.26f
+            star.color = android.graphics.Color.argb(80 + rnd.nextInt(150), 255, 255, 240)
+            canvas.drawCircle(x, y, 0.8f + rnd.nextFloat() * 1.6f, star)
+        }
+        // lua no lugar do sol
+        val moon = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val cx = out.width * 0.5f
+        val cy = out.height * 0.21f
+        moon.shader = android.graphics.RadialGradient(
+            cx, cy, out.width * 0.06f,
+            intArrayOf(0x66DDE6FF, 0x00DDE6FF), null, android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawCircle(cx, cy, out.width * 0.06f, moon)
+        moon.shader = null
+        moon.color = 0xFFF2F4FF.toInt()
+        canvas.drawCircle(cx, cy, out.width * 0.016f, moon)
+        src.recycle()
+        return out.asImageBitmap()
     }
 
     /** null = fundo tecnológico desenhado */
     fun load(ctx: Context, resolved: String): ImageBitmap? = try {
         when {
             resolved == "beach" -> BitmapFactory.decodeResource(ctx.resources, R.drawable.wall_beach)?.asImageBitmap()
+            resolved == "beach_night" -> nightBeach(ctx)
             resolved.startsWith("photo:") -> {
                 val f = File(dir(ctx), resolved.removePrefix("photo:"))
                 if (f.exists()) BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
@@ -151,35 +207,45 @@ object WallpaperStore {
     }
 }
 
-/** Fundo da tela: foto (com sombra para leitura) ou o fundo tecnológico. */
+private data class WallImage(val key: String, val image: ImageBitmap?)
+
+/** Fundo da tela: foto (com sombra para leitura) ou o fundo tecnológico. Troca com transição suave. */
 @Composable
 fun WallpaperLayer(state: UiState, dimmed: Boolean = false) {
     val ctx = LocalContext.current
-    val day = LocalDate.now().dayOfYear
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(state.wallMode, state.wallVersion, day) {
-        val resolved = withContext(Dispatchers.IO) { WallpaperStore.resolve(ctx, state.wallMode) }
-        bitmap = withContext(Dispatchers.IO) { WallpaperStore.load(ctx, resolved) }
-        loaded = true
+    var resolved by remember { mutableStateOf<String?>(null) }
+    var current by remember { mutableStateOf<WallImage?>(null) }
+    // confere a cada minuto qual fundo vale agora (por horário / troca diária)
+    LaunchedEffect(state.wallMode, state.wallVersion) {
+        resolved = null
+        while (true) {
+            val r = withContext(Dispatchers.IO) { WallpaperStore.resolve(ctx, state.wallMode) }
+            if (r != resolved) resolved = r
+            delay(60_000)
+        }
     }
-    val fade by animateFloatAsState(if (loaded) 1f else 0f, tween(500), label = "wall")
-    val img = bitmap
-    if (img == null) {
-        if (loaded) TechBackground(state.accent)
-    } else {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }) {
-            Image(bitmap = img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Color(0x4D140A04),
-                        0.25f to Color(0x00140A04),
-                        0.55f to Color(0x0D140A04),
-                        1f to Color(0xB30F0803),
+    LaunchedEffect(resolved, state.wallVersion) {
+        val r = resolved ?: return@LaunchedEffect
+        val img = withContext(Dispatchers.IO) { WallpaperStore.load(ctx, r) }
+        current = WallImage(r + "#" + state.wallVersion, img)
+    }
+    Crossfade(targetState = current, animationSpec = tween(1400), label = "wall") { w ->
+        when {
+            w == null -> Box(Modifier.fillMaxSize())
+            w.image == null -> TechBackground(state.accent)
+            else -> Box(Modifier.fillMaxSize().graphicsLayer()) {
+                Image(bitmap = w.image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color(0x4D140A04),
+                            0.25f to Color(0x00140A04),
+                            0.55f to Color(0x0D140A04),
+                            1f to Color(0xB30F0803),
+                        )
                     )
                 )
-            )
+            }
         }
     }
     if (dimmed) Box(Modifier.fillMaxSize().background(Color(0x99000000)))
@@ -229,8 +295,44 @@ fun WallpaperPanel(state: UiState) {
             TvButton("Praia ao pôr do sol", accent, Modifier.focusRequester(first), selected = state.wallMode == "beach") {
                 state.updateWallMode("beach")
             }
+            TvButton("Praia à noite", accent, selected = state.wallMode == "beach_night") { state.updateWallMode("beach_night") }
             TvButton("Tecnológico", accent, selected = state.wallMode == "tech") { state.updateWallMode("tech") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TvButton("Por horário (dia e noite)", accent, selected = state.wallMode == "time") { state.updateWallMode("time") }
             TvButton("Mudar todo dia", accent, selected = state.wallMode == "daily") { state.updateWallMode("daily") }
+        }
+        if (state.wallMode == "time") {
+            val p = state.prefs
+            var dayChoice by remember { mutableStateOf(p.wallDay) }
+            var nightChoice by remember { mutableStateOf(p.wallNight) }
+            val options = listOf("beach" to "Praia", "beach_night" to "Praia à noite", "tech" to "Tecnológico") +
+                photos.mapIndexed { i, f -> ("photo:" + f.name) to "Foto ${i + 1}" }
+            fun hm(m: Int) = String.format(java.util.Locale("pt", "BR"), "%02d:%02d", m / 60, m % 60)
+            T(
+                "Muda sozinho no nascer do sol (${hm(p.sunriseMin)}) e no pôr do sol (${hm(p.sunsetMin)}) da sua cidade.",
+                12, Color(0xFFFFD9A3),
+            )
+            T("De dia:", 13, weight = FontWeight.Medium)
+            options.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (key, label) ->
+                        TvButton(label, accent, selected = dayChoice == key) {
+                            dayChoice = key; p.wallDay = key; state.wallVersion++
+                        }
+                    }
+                }
+            }
+            T("À noite:", 13, weight = FontWeight.Medium)
+            options.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (key, label) ->
+                        TvButton(label, accent, selected = nightChoice == key) {
+                            nightChoice = key; p.wallNight = key; state.wallVersion++
+                        }
+                    }
+                }
+            }
         }
         T("\"Mudar todo dia\" alterna entre os fundos prontos e as suas fotos.", 12, Color.White.copy(alpha = 0.7f))
 
