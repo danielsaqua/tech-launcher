@@ -412,9 +412,9 @@ private fun PhoneTab(state: UiState) {
         Line()
         T("O que dá para fazer pelo celular", 15, weight = FontWeight.Medium)
         T(
-            "• Setas, OK, Voltar e Início.\n" +
-                "• Play/Pause, avançar, voltar, volume e mudo.\n" +
-                "• Digitar na TV com o teclado do celular (com um campo de texto aberto e o teclado do Tech Launcher ativo).\n" +
+            "• Setas e OK (com Voltar e Início logo abaixo).\n" +
+                "• Volume + e − (segure para mudar rápido).\n" +
+                "• Liga/Desliga: coloca a Mi Box para dormir ou acorda.\n" +
                 "• Abrir qualquer app da TV.",
             12, SOFT_TEXT,
         )

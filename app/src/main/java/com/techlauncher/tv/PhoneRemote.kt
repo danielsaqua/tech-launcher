@@ -202,10 +202,12 @@ object PhoneRemote {
                         "playpause" -> mediaKey(svc, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                         "rewind" -> mediaKey(svc, KeyEvent.KEYCODE_MEDIA_REWIND)
                         "forward" -> mediaKey(svc, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
-                        "volup" -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
-                        "voldown" -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
-                        "mute" -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+                        // mesmo caminho dos botões físicos de volume (inclui mandar para a TV pelo HDMI)
+                        "volup" -> am.adjustSuggestedStreamVolume(AudioManager.ADJUST_RAISE, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
+                        "voldown" -> am.adjustSuggestedStreamVolume(AudioManager.ADJUST_LOWER, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
+                        "mute" -> am.adjustSuggestedStreamVolume(AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
                         "sleep" -> svc.sleepNow()
+                        "power" -> togglePower(svc)
                     }
                 }
                 return ok.toString()
@@ -243,6 +245,21 @@ object PhoneRemote {
             }
         }
         return JSONObject().put("ok", false).toString()
+    }
+
+    /** Liga/desliga: se a tela está ligada, coloca a Mi Box para dormir; se está dormindo, acorda. */
+    @Suppress("DEPRECATION")
+    private fun togglePower(svc: KeyMapService) {
+        val pm = svc.getSystemService(android.os.PowerManager::class.java)
+        if (pm.isInteractive) {
+            svc.sleepNow()
+        } else {
+            val wl = pm.newWakeLock(
+                android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "techlauncher:wake",
+            )
+            wl.acquire(3000)
+        }
     }
 
     /** Setas e OK do celular viram as setas da TV (Android 13+). */
