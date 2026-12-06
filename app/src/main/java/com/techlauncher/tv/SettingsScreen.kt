@@ -48,6 +48,7 @@ enum class SettingsTab(val label: String) {
     FAVORITES("Favoritos"),
     WALLPAPER("Papel de parede"),
     REMOTE("Controle remoto"),
+    KEYBOARD("Teclado"),
     BACKUP("Backup e permissões"),
     UPDATE("Atualização"),
     SYSTEM("Sistema"),
@@ -119,6 +120,7 @@ fun SettingsPanel(state: UiState) {
                             SettingsTab.FAVORITES -> FavoritesTab(state)
                             SettingsTab.WALLPAPER -> WallpaperPanel(state)
                             SettingsTab.REMOTE -> RemotePanel(state)
+                            SettingsTab.KEYBOARD -> KeyboardTab(state)
                             SettingsTab.BACKUP -> SetupPanel(state)
                             SettingsTab.UPDATE -> UpdateTab(state)
                             SettingsTab.SYSTEM -> SystemTab(state)
@@ -275,5 +277,83 @@ private fun SystemTab(state: UiState) {
 
         Line()
         T("Tech Launcher " + Updater.installedName(ctx), 12, Color.White.copy(alpha = 0.5f))
+    }
+}
+
+@Composable
+private fun KeyboardTab(state: UiState) {
+    val ctx = LocalContext.current
+    val accent = state.accent
+    var isDefault by remember { mutableStateOf(TvKeyboardService.isDefault(ctx)) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var test by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2000)
+            isDefault = TvKeyboardService.isDefault(ctx)
+        }
+    }
+    PanelScaffold("Teclado", "Teclado feito para o controle remoto", accent, {}) { first ->
+        T(
+            if (isDefault) "O teclado do Tech Launcher está em uso." else "Hoje a TV usa outro teclado.",
+            14, if (isDefault) accent else SOFT_TEXT, FontWeight.SemiBold,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!isDefault) {
+                TvButton("Usar o teclado do Tech Launcher", accent, Modifier.focusRequester(first)) {
+                    val ok = TvKeyboardService.setDefault(ctx, true)
+                    isDefault = TvKeyboardService.isDefault(ctx)
+                    message = if (ok) "Pronto! Abra qualquer campo de texto para usar." else
+                        "Não consegui ativar sozinho. Use os comandos abaixo."
+                }
+            } else {
+                TvButton("Voltar ao teclado anterior", accent, Modifier.focusRequester(first)) {
+                    TvKeyboardService.setDefault(ctx, false)
+                    isDefault = TvKeyboardService.isDefault(ctx)
+                    message = "Teclado anterior restaurado."
+                }
+            }
+            TvButton("Limpar recentes", accent) {
+                ctx.getSharedPreferences(Backup.PREFS_NAME, android.content.Context.MODE_PRIVATE).edit().remove("kb_recents").apply()
+                message = "Recentes apagados."
+            }
+        }
+        message?.let { T(it, 13, accent) }
+
+        Line()
+        T("Testar", 15, weight = FontWeight.Medium)
+        OutlinedTextField(
+            value = test,
+            onValueChange = { test = it },
+            singleLine = true,
+            placeholder = { T("Clique aqui para abrir o teclado", 13, SOFT_TEXT) },
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = accent,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+                cursorColor = accent,
+            ),
+        )
+
+        Line()
+        T("Como usar", 15, weight = FontWeight.Medium)
+        T(
+            "• Segure OK numa vogal para os acentos (á, ã, ç…).\n" +
+                "• ◀ ▶ dão a volta na linha. O numérico fica à direita.\n" +
+                "• ⏯ dá espaço; ⏪ ⏩ movem o cursor; os números do controle digitam direto.\n" +
+                "• Segure OK no Apagar para apagar sem parar. Voltar fecha o teclado.\n" +
+                "• Alguns apps (YouTube, Netflix) usam o teclado próprio deles na busca.",
+            12, SOFT_TEXT,
+        )
+
+        Line()
+        T("Se o botão acima não funcionar, no app de ADB:", 12, SOFT_TEXT)
+        T(
+            "ime enable com.techlauncher.tv/.TvKeyboardService\n" +
+                "ime set com.techlauncher.tv/.TvKeyboardService",
+            11, CODE_TEXT, mono = true,
+        )
     }
 }
