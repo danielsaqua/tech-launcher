@@ -43,17 +43,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-enum class SettingsTab(val label: String) {
-    GENERAL("Geral"),
-    FAVORITES("Favoritos"),
-    FOLDERS("Pastas"),
-    WALLPAPER("Papel de parede"),
-    REMOTE("Controle remoto"),
-    KEYBOARD("Teclado"),
-    PHONE("Celular"),
-    BACKUP("Backup e permissões"),
-    UPDATE("Atualização"),
-    SYSTEM("Sistema"),
+enum class SettingsTab(val icon: String, val label: String) {
+    GENERAL("⚙️", "Geral"),
+    FAVORITES("⭐", "Favoritos"),
+    FOLDERS("📁", "Pastas"),
+    WALLPAPER("🖼️", "Papel de parede"),
+    REMOTE("🎮", "Controle remoto"),
+    KEYBOARD("⌨️", "Teclado"),
+    PHONE("📱", "Celular"),
+    UPDATE("⬆️", "Atualização"),
+    BACKUP("🛡️", "Backup e permissões"),
+    SYSTEM("🔧", "Sistema"),
 }
 
 private val SOFT_TEXT = Color.White.copy(alpha = 0.7f)
@@ -81,21 +81,35 @@ fun SettingsPanel(state: UiState) {
             .padding(horizontal = 40.dp, vertical = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // ------------------------------------------------ abas
-        Column(Modifier.width(210.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("Ajustes", 28, weight = FontWeight.SemiBold)
-            T("Escolha uma seção", 12, SOFT_TEXT)
-            Box(Modifier.size(1.dp, 10.dp))
-            SettingsTab.values().forEach { tab ->
-                TabItem(
-                    label = tab.label,
-                    selected = state.settingsTab == tab,
-                    accent = accent,
-                    modifier = Modifier.focusRequester(tabRequesters.getValue(tab)),
-                ) { state.settingsTab = tab }
+        // ------------------------------------------------ abas (compactas, com ícone; rolam se precisar)
+        val ctx = LocalContext.current
+        var setupOk by remember { mutableStateOf(true) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                setupOk = AutoSetup.allOk(ctx)
+                delay(5000)
             }
+        }
+        Column(Modifier.width(220.dp).fillMaxHeight()) {
+            T("Ajustes", 24, weight = FontWeight.SemiBold)
             Box(Modifier.size(1.dp, 10.dp))
-            TvButton("Voltar à tela inicial", accent, Modifier.fillMaxWidth()) { state.screen = Screen.HOME }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                SettingsTab.values().forEach { tab ->
+                    TabItem(
+                        icon = tab.icon,
+                        label = tab.label,
+                        selected = state.settingsTab == tab,
+                        accent = accent,
+                        badge = (tab == SettingsTab.UPDATE && state.update != null) ||
+                            (tab == SettingsTab.BACKUP && !setupOk),
+                        modifier = Modifier.focusRequester(tabRequesters.getValue(tab)),
+                    ) { state.settingsTab = tab }
+                }
+            }
+            T("Voltar: tela inicial", 11, SOFT_TEXT, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
         }
 
         // ------------------------------------------------ conteúdo
@@ -137,10 +151,18 @@ fun SettingsPanel(state: UiState) {
 }
 
 @Composable
-private fun TabItem(label: String, selected: Boolean, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun TabItem(
+    icon: String,
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    badge: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.03f else 1f, tween(160), label = "tab")
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(11.dp)
     Row(
         modifier
             .fillMaxWidth()
@@ -156,15 +178,19 @@ private fun TabItem(label: String, selected: Boolean, accent: Color, modifier: M
                 }
             )
             .border(1.dp, if (selected && !focused) accent.copy(alpha = 0.6f) else Color.Transparent, shape)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier.size(width = 3.dp, height = 16.dp).clip(RoundedCornerShape(2.dp))
-                .background(if (selected) (if (focused) INK else accent) else Color.Transparent)
+        T(icon, 15, maxLines = 1)
+        T(
+            label, 14, if (focused) INK else Color.White,
+            if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1, modifier = Modifier.weight(1f),
         )
-        T(label, 15, if (focused) INK else Color.White, if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        if (badge) {
+            Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF8A65)))
+        }
     }
 }
 
