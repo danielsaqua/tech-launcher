@@ -272,7 +272,7 @@ object PhoneRemote {
                     kb?.refreshView()
                 }
                 return JSONObject().put("ok", typing)
-                    .put("msg", if (typing) "" else "Abra um campo de texto na TV (com o teclado do Tech Launcher ativo).")
+                    .put("msg", if (typing) "" else "Abra um campo de texto na TV (com o teclado do Saquá Launcher ativo).")
                     .toString()
             }
             "apps" -> {

@@ -1,4 +1,4 @@
-# Tech Launcher para Mi Box S (3ª geração)
+# Saquá Launcher para Mi Box S (3ª geração)
 
 Launcher leve para Google TV / Android TV com fundo tecnológico animado, relógio, clima,
 favoritos grandes e uma barra de apps. Sem anúncios e sem recomendações.

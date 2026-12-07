@@ -279,7 +279,7 @@ private fun FavoritesTab(state: UiState) {
 
 @Composable
 private fun UpdateTab(state: UiState) {
-    PanelScaffold("Atualização", "Novas versões do Tech Launcher", state.accent, {}) { first ->
+    PanelScaffold("Atualização", "Novas versões do Saquá Launcher", state.accent, {}) { first ->
         UpdateSection(state, state.accent, Modifier.focusRequester(first))
     }
 }
@@ -312,7 +312,7 @@ private fun SystemTab(state: UiState) {
         )
 
         Line()
-        T("Tech Launcher " + Updater.installedName(ctx), 12, Color.White.copy(alpha = 0.5f))
+        T("Saquá Launcher " + Updater.installedName(ctx), 12, Color.White.copy(alpha = 0.5f))
     }
 }
 
@@ -331,12 +331,12 @@ private fun KeyboardTab(state: UiState) {
     }
     PanelScaffold("Teclado", "Teclado feito para o controle remoto", accent, {}) { first ->
         T(
-            if (isDefault) "O teclado do Tech Launcher está em uso." else "Hoje a TV usa outro teclado.",
+            if (isDefault) "O teclado do Saquá Launcher está em uso." else "Hoje a TV usa outro teclado.",
             14, if (isDefault) accent else SOFT_TEXT, FontWeight.SemiBold,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!isDefault) {
-                TvButton("Usar o teclado do Tech Launcher", accent, Modifier.focusRequester(first)) {
+                TvButton("Usar o teclado do Saquá Launcher", accent, Modifier.focusRequester(first)) {
                     val ok = TvKeyboardService.setDefault(ctx, true)
                     isDefault = TvKeyboardService.isDefault(ctx)
                     message = if (ok) "Pronto! Abra qualquer campo de texto para usar." else

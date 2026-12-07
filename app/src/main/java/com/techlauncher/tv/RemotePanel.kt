@@ -104,7 +104,7 @@ fun RemotePanel(state: UiState) {
                 }
             } else if (!enabled) {
                 T(
-                    "Para mapear os botões, ative o serviço de acessibilidade do Tech Launcher. " +
+                    "Para mapear os botões, ative o serviço de acessibilidade do Saquá Launcher. " +
                         "No app de ADB, rode um comando de cada vez:",
                     12, SOFT,
                 )

@@ -8,7 +8,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 
-/** Teclado do Tech Launcher, feito para o controle remoto. */
+/** Teclado do Saquá Launcher, feito para o controle remoto. */
 class TvKeyboardService : InputMethodService() {
     private var view: KeyboardView? = null
 

@@ -78,7 +78,7 @@ input[type=file]{display:none}
 
 <div class="remote">
   <div class="top">
-    <div class="brand"><span class="led" id="led"></span>TECH LAUNCHER</div>
+    <div class="brand"><span class="led" id="led"></span>SAQUÁ LAUNCHER</div>
     <button class="k power" data-k="power" aria-label="Liga e desliga">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
     </button>
@@ -161,19 +161,22 @@ function api(p){
   return fetch('/' + T + '/api/' + p, {method:'POST', body:''}).then(function(r){ led(true); return r.json(); })
     .catch(function(){ led(false); return {ok:false}; });
 }
-// resposta tátil: vibração curta ao encostar em QUALQUER botão (uma vez por toque)
-function vib(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+// resposta tátil: vibração ao tocar em QUALQUER botão.
+// 35 ms (vibrações muito curtas são ignoradas por muitos celulares).
+// Se o navegador ainda não liberou a vibração no toque, tenta de novo ao soltar o dedo.
+function vib(ms){ try { return navigator.vibrate ? navigator.vibrate(ms) : false; } catch (e) { return false; } }
 function buzz(){}
-document.addEventListener('pointerdown', function(e){
-  if (e.target.closest && e.target.closest('button, .pick, label')) vib(15);
-}, true);
+var vibrated = false;
+function isBtn(t){ return t && t.closest && t.closest('button, .pick, label'); }
+document.addEventListener('pointerdown', function(e){ vibrated = isBtn(e.target) ? vib(35) : true; }, true);
+document.addEventListener('pointerup', function(e){ if (!vibrated && isBtn(e.target)) vib(35); vibrated = true; }, true);
 
 document.querySelectorAll('[data-k]').forEach(function(b){
   var k = b.getAttribute('data-k');
   var timer = null;
   function fire(){ buzz(); api('key?k=' + k); }
   if (b.getAttribute('data-repeat')) {
-    var start = function(e){ e.preventDefault(); b.classList.add('down'); fire(); timer = setInterval(function(){ vib(8); fire(); }, 220); };
+    var start = function(e){ e.preventDefault(); b.classList.add('down'); fire(); timer = setInterval(function(){ vib(25); fire(); }, 220); };
     var stop = function(){ b.classList.remove('down'); if (timer) { clearInterval(timer); timer = null; } };
     b.addEventListener('touchstart', start, {passive:false});
     b.addEventListener('touchend', stop); b.addEventListener('touchcancel', stop);

@@ -67,7 +67,7 @@ object Updater {
                 null
             } else if (remote > installedVersion(ctx)) {
                 UpdateResult.Available(
-                    UpdateInfo(remote, "Tech Launcher build $remote", "https://github.com/$repo/releases/download/$tag/app-release.apk")
+                    UpdateInfo(remote, "Saquá Launcher build $remote", "https://github.com/$repo/releases/download/$tag/app-release.apk")
                 )
             } else {
                 UpdateResult.UpToDate
