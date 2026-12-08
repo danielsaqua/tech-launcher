@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -248,6 +250,140 @@ fun RingClock(clockSize: Dp, accent: Color) {
                 letterSpacing = 2.sp,
             )
         }
+    }
+}
+
+// ------------------------------------------------------------------ relógio "Flip" (cartões que viram)
+
+private val InterDisplaySemiBold = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.inter_display_semibold, FontWeight.SemiBold)
+)
+
+/** Relógio de cartões (hora e minuto) que viram com animação quando o número muda. */
+@Composable
+fun FlipClock(accent: Color) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(1000L - System.currentTimeMillis() % 1000L)
+        }
+    }
+    val blink by animateFloatAsState(if (now.second % 2 == 0) 1f else 0.35f, tween(400), label = "dots")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        FlipCard("%02d".format(now.hour))
+        Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+            repeat(2) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .graphicsLayer { alpha = blink }
+                        .softGlow(accent, 4.dp, spread = 5.dp) { 1f }
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+            }
+        }
+        FlipCard("%02d".format(now.minute))
+    }
+}
+
+private val CARD_W = 100.dp
+private val CARD_H = 115.dp
+
+/** Um cartão: a metade de cima do número antigo cai e a de baixo do novo aparece. */
+@Composable
+private fun FlipCard(value: String) {
+    var shown by remember { mutableStateOf(value) }      // número que já está parado no cartão
+    var previous by remember { mutableStateOf(value) }
+    val flip = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(value) {
+        if (value != shown) {
+            previous = shown
+            shown = value
+            flip.snapTo(0f)
+            flip.animateTo(1f, tween(600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+    }
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier
+            .size(CARD_W, CARD_H)
+            .softGlow(Color.Black, 14.dp, spread = 10.dp) { 0.9f }
+            .softGlow(Color(0xFFFFB45A), 14.dp, spread = 6.dp) { 0.35f }
+    ) {
+        // metade de cima: número novo (atrás)
+        CardHalf(shown, top = true)
+        // metade de baixo: número antigo até a segunda parte da virada
+        CardHalf(if (flip.value < 0.5f) previous else shown, top = false)
+        // folha caindo: metade de cima do antigo (0 → -90°), depois metade de baixo do novo (90° → 0)
+        if (flip.value < 1f) {
+            if (flip.value < 0.5f) {
+                CardHalf(
+                    previous, top = true,
+                    modifier = Modifier.graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+                        rotationX = -180f * flip.value
+                        cameraDistance = 12f * density
+                    },
+                )
+            } else {
+                CardHalf(
+                    shown, top = false,
+                    modifier = Modifier.graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+                        rotationX = 180f * (1f - flip.value)
+                        cameraDistance = 12f * density
+                    },
+                )
+            }
+        }
+        // dobra no meio + dobradiças
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(1.5.dp).background(Color(0x8C000000)))
+        Box(Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = 8.dp).background(Color(0xFFC88A3A)))
+        Box(Modifier.align(Alignment.CenterEnd).size(width = 4.dp, height = 8.dp).background(Color(0xFFC88A3A)))
+        Box(Modifier.fillMaxSize().border(1.dp, Color(0x59FFD6A0), shape))
+    }
+}
+
+/** Metade (de cima ou de baixo) de um cartão, recortada do cartão inteiro. */
+@Composable
+private fun CardHalf(value: String, top: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier
+            .size(CARD_W, CARD_H)
+            .drawWithContent {
+                val h = size.height / 2f
+                clipRect(top = if (top) 0f else h, bottom = if (top) h else size.height) {
+                    this@drawWithContent.drawContent()
+                }
+            }
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    0f to Color(0xFF3A2618),
+                    0.497f to Color(0xFF2A1A10),
+                    0.503f to Color(0xFF1B110A),
+                    1f to Color(0xFF24170E),
+                )
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            value,
+            color = Color(0xFFFFF3E0),
+            fontFamily = InterDisplaySemiBold,
+            fontSize = 74.sp,
+            lineHeight = 76.sp,
+            letterSpacing = (-2).sp,
+        )
+        // reflexo suave em cima
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), endY = 120f)
+            )
+        )
     }
 }
 
