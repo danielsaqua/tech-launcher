@@ -76,7 +76,7 @@ fun HomeScreen(state: UiState, weather: Weather?) {
             ) {
                 GlassWeatherCard(weather, accent) { state.screen = Screen.WEATHER }
                 Box(contentAlignment = Alignment.BottomCenter) {
-                    AnalogClock(160.dp, accent)
+                    RingClock(165.dp, accent)
                     if (state.sleepAt > System.currentTimeMillis()) {
                         val hora = DateTimeFormatter.ofPattern("HH:mm")
                             .format(Instant.ofEpochMilli(state.sleepAt).atZone(ZoneId.systemDefault()))

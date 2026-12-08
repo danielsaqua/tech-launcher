@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.math.PI
@@ -173,6 +174,79 @@ fun AnalogClock(clockSize: Dp, accent: Color) {
             drawLine(Color(0xFFFFFAF2), c - md * (r * 0.1f), c + md * (r * 0.78f), strokeWidth = r * 0.055f, cap = StrokeCap.Round)
             drawLine(accent, c - sd * (r * 0.14f), c + sd * (r * 0.82f), strokeWidth = r * 0.025f, cap = StrokeCap.Round)
             drawCircle(Color(0xFFF2E6D6), radius = r * 0.075f, center = c)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ relógio "Anel" (digital)
+
+private val InterDisplayLight = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.inter_display_light, FontWeight.Light)
+)
+
+/**
+ * Relógio digital dentro de um círculo de vidro, com um anel âmbar que vai enchendo com os segundos.
+ * O anel anda de forma contínua (só o desenho é refeito, nada da tela é recalculado).
+ */
+@Composable
+fun RingClock(clockSize: Dp, accent: Color) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    val progress = remember { androidx.compose.animation.core.Animatable(LocalDateTime.now().second / 60f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val t = LocalDateTime.now()
+            now = t
+            if (t.second == 0) progress.snapTo(0f)
+            launch { progress.animateTo((t.second + 1) / 60f, tween(1000, easing = LinearEasing)) }
+            delay(1000L - System.currentTimeMillis() % 1000L)
+        }
+    }
+    val dow = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, PT_BR_LOCALE).replace(".", "").uppercase(PT_BR_LOCALE)
+    val mon = now.month.getDisplayName(java.time.format.TextStyle.SHORT, PT_BR_LOCALE).replace(".", "").uppercase(PT_BR_LOCALE)
+    Box(
+        Modifier
+            .size(clockSize)
+            .softGlow(GLOW, clockSize / 2, spread = 14.dp) { 0.8f }
+            .clip(CircleShape)
+            .background(Brush.radialGradient(listOf(Color(0x47FFF0D7), Color(0x4D5A3214))))
+            .border(1.dp, Color(0x8CFFD6A0), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        // anel dos segundos
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            val stroke = size.minDimension * 0.022f
+            val inset = stroke * 1.6f
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, topLeft, arcSize, style = Stroke(width = stroke))
+            val sweep = 360f * progress.value
+            // brilho por trás do anel
+            drawArc(accent.copy(alpha = 0.25f), -90f, sweep, false, topLeft, arcSize, style = Stroke(width = stroke * 3.2f, cap = StrokeCap.Round))
+            drawArc(accent, -90f, sweep, false, topLeft, arcSize, style = Stroke(width = stroke, cap = StrokeCap.Round))
+            // pontinho na ponta
+            val r = arcSize.width / 2f
+            val ang = (sweep - 90f) * PI.toFloat() / 180f
+            val p = Offset(center.x + r * cos(ang), center.y + r * sin(ang))
+            drawCircle(accent.copy(alpha = 0.45f), radius = stroke * 2.4f, center = p)
+            drawCircle(Color(0xFFFFF4DC), radius = stroke * 1.25f, center = p)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "%02d:%02d".format(now.hour, now.minute),
+                color = Color.White,
+                fontFamily = InterDisplayLight,
+                fontSize = (clockSize.value * 0.29f).sp,
+                lineHeight = (clockSize.value * 0.3f).sp,
+                letterSpacing = (-1.5).sp,
+            )
+            T("${now.second.toString().padStart(2, '0')} s", 12, accent, FontWeight.Medium)
+            Box(Modifier.height(5.dp))
+            Text(
+                "$dow · ${now.dayOfMonth} $mon",
+                color = Color(0xFFFFE2B8),
+                fontSize = 9.sp,
+                letterSpacing = 2.sp,
+            )
         }
     }
 }
