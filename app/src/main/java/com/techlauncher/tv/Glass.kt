@@ -253,6 +253,73 @@ fun RingClock(clockSize: Dp, accent: Color) {
     }
 }
 
+// ------------------------------------------------------------------ relógio "Neon âmbar"
+
+private val MontserratLight = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.montserrat_light, FontWeight.Light)
+)
+private val MontserratMedium = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.montserrat_medium, FontWeight.Medium)
+)
+
+/** Hora em letreiro aceso: números claros com halo em camadas (cor de destaque), data espaçada embaixo. */
+@Composable
+fun NeonClock(accent: Color) {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(1000L - System.currentTimeMillis() % 1000L)
+        }
+    }
+    val warm = lerp(accent, Color.White, 0.35f)
+    val time = "%02d:%02d".format(now.hour, now.minute)
+    val dow = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, PT_BR_LOCALE)
+        .substringBefore("-").uppercase(PT_BR_LOCALE)
+    val mon = now.month.getDisplayName(java.time.format.TextStyle.SHORT, PT_BR_LOCALE).replace(".", "").uppercase(PT_BR_LOCALE)
+    Column(horizontalAlignment = Alignment.End) {
+        Box(contentAlignment = Alignment.CenterEnd) {
+            // halo em camadas (do mais largo ao mais fino) + o número aceso por cima
+            for ((blur, alpha) in listOf(64f to 0.75f, 32f to 0.9f, 14f to 1f)) {
+                Text(
+                    time,
+                    fontFamily = MontserratLight,
+                    fontSize = 100.sp,
+                    lineHeight = 104.sp,
+                    letterSpacing = 2.sp,
+                    // a cor fica escondida embaixo do número aceso; só o halo aparece
+                    color = accent,
+                    style = androidx.compose.ui.text.TextStyle(
+                        shadow = androidx.compose.ui.graphics.Shadow(accent.copy(alpha = alpha), Offset.Zero, blur)
+                    ),
+                )
+            }
+            Text(
+                time,
+                fontFamily = MontserratLight,
+                fontSize = 100.sp,
+                lineHeight = 104.sp,
+                letterSpacing = 2.sp,
+                color = Color(0xFFFFF4DC),
+                style = androidx.compose.ui.text.TextStyle(
+                    shadow = androidx.compose.ui.graphics.Shadow(Color(0xFFFFF1C8), Offset.Zero, 6f)
+                ),
+            )
+        }
+        Text(
+            "$dow · ${now.dayOfMonth} $mon",
+            fontFamily = MontserratMedium,
+            fontSize = 14.sp,
+            letterSpacing = 3.sp,
+            color = warm,
+            style = androidx.compose.ui.text.TextStyle(
+                shadow = androidx.compose.ui.graphics.Shadow(accent.copy(alpha = 0.8f), Offset.Zero, 12f)
+            ),
+            modifier = Modifier.padding(end = 4.dp),
+        )
+    }
+}
+
 // ------------------------------------------------------------------ relógio "Flip" (cartões que viram)
 
 private val InterDisplaySemiBold = androidx.compose.ui.text.font.FontFamily(
