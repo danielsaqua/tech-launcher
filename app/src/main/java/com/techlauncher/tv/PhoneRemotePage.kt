@@ -72,6 +72,26 @@ input[type=file]{display:none}
 .app img{width:48px;height:48px;border-radius:13px;box-shadow:0 4px 10px rgba(0,0,0,.5);transition:transform .08s}
 .app:active img{transform:scale(.9)}
 .app span{display:block;width:100%;font-size:10.5px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(245,233,220,.85)}
+.app{-webkit-touch-callout:none}
+.hint2{font-size:11px;color:rgba(245,233,220,.55);text-align:center;margin-top:12px}
+
+/* menu do app (segurar) */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.sheet-bg.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;width:100%;max-width:420px;transform:translate(-50%,105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);z-index:11;padding:14px 18px calc(22px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:linear-gradient(180deg,#2b1b10,#160d07);border:1px solid rgba(255,214,160,.2);box-shadow:0 -20px 50px rgba(0,0,0,.6)}
+.sheet.show{transform:translate(-50%,0)}
+.grab{width:44px;height:5px;border-radius:3px;background:rgba(255,214,160,.35);margin:0 auto 14px}
+.sh-head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.sh-head img{width:56px;height:56px;border-radius:15px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.sh-name{font-size:18px;font-weight:600}
+.sh-ver{font-size:12px;color:rgba(245,233,220,.6);margin-top:2px}
+.sh-size{font-size:12px;color:#ffd9a3;margin:8px 0 14px;min-height:14px}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.act{height:78px;border-radius:18px;flex-direction:column;gap:6px;font-size:12px;padding:6px}
+.act .ic{font-size:22px;line-height:1}
+.act.danger{background:linear-gradient(180deg,#6a2418,#3f140c);color:#ffc2b0}
+.act[disabled]{opacity:.35}
+.sh-msg{font-size:13px;color:#ffd9a3;text-align:center;margin-top:12px;min-height:16px}
 </style>
 </head>
 <body>
@@ -152,6 +172,26 @@ input[type=file]{display:none}
 <div class="drawer">
   <h2>APPS</h2>
   <div class="apps" id="apps"></div>
+  <div class="hint2">Toque para abrir · segure para mais opções</div>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Opções do app">
+  <div class="grab"></div>
+  <div class="sh-head"><img id="shImg" alt=""><div><div class="sh-name" id="shName"></div><div class="sh-ver" id="shVer"></div></div></div>
+  <div class="sh-size" id="shSize"></div>
+  <div class="acts">
+    <button class="k act" data-a="open"><span class="ic">▶</span>Abrir</button>
+    <button class="k act" data-a="close"><span class="ic">✕</span>Fechar</button>
+    <button class="k act" data-a="fav" id="shFav"><span class="ic">☆</span>Favorito</button>
+    <button class="k act" data-a="cache"><span class="ic">🧹</span>Limpar cache</button>
+    <button class="k act" data-a="data"><span class="ic">🗑</span>Limpar dados</button>
+    <button class="k act" data-a="details"><span class="ic">ⓘ</span>Detalhes</button>
+  </div>
+  <div class="acts" style="grid-template-columns:1fr;margin-top:10px">
+    <button class="k act danger" data-a="uninstall" id="shUn" style="height:56px;flex-direction:row;font-size:14px"><span class="ic" style="font-size:18px">⊖</span>Desinstalar</button>
+  </div>
+  <div class="sh-msg" id="shMsg"></div>
 </div>
 
 <script>
@@ -219,6 +259,42 @@ function upload(path, input, msgId){
 document.getElementById('f-apk').addEventListener('change', function(){ upload('install', this, 'm-apk'); });
 document.getElementById('f-wall').addEventListener('change', function(){ upload('wallpaper', this, 'm-wall'); });
 
+// ---------- menu do app (segurar) ----------
+var curPkg = null;
+function closeSheet(){ document.getElementById('sheet').classList.remove('show'); document.getElementById('sheetBg').classList.remove('show'); curPkg = null; }
+document.getElementById('sheetBg').onclick = closeSheet;
+function openSheet(a){
+  curPkg = a.pkg;
+  vib(50);
+  document.getElementById('shImg').src = '/' + T + '/icon/' + a.pkg;
+  document.getElementById('shName').textContent = a.label;
+  document.getElementById('shVer').textContent = '';
+  document.getElementById('shSize').textContent = 'Carregando…';
+  document.getElementById('shMsg').textContent = '';
+  document.getElementById('sheet').classList.add('show'); document.getElementById('sheetBg').classList.add('show');
+  api('appinfo?pkg=' + encodeURIComponent(a.pkg)).then(function(r){
+    if (curPkg !== a.pkg) return;
+    document.getElementById('shVer').textContent = r.version ? 'Versão ' + r.version : '';
+    document.getElementById('shSize').textContent = r.sizes || 'Tamanho indisponível (libere com o comando de configuração).';
+    setFav(!!r.fav);
+    var un = document.getElementById('shUn');
+    un.disabled = !!r.system;
+    un.lastChild.textContent = r.system ? 'App do sistema (não desinstala)' : 'Desinstalar';
+  });
+}
+function setFav(on){ var b = document.getElementById('shFav'); b.firstChild.textContent = on ? '★' : '☆'; b.lastChild.textContent = on ? 'Tirar favorito' : 'Favorito'; }
+document.querySelectorAll('.act[data-a]').forEach(function(b){
+  b.addEventListener('click', function(){
+    if (!curPkg || b.disabled) return;
+    var a = b.getAttribute('data-a');
+    api('appaction?pkg=' + encodeURIComponent(curPkg) + '&a=' + a).then(function(r){
+      document.getElementById('shMsg').textContent = r.msg || '';
+      if (a === 'fav' && typeof r.fav === 'boolean') setFav(r.fav);
+      if (a === 'open' || a === 'uninstall') setTimeout(closeSheet, 700);
+    });
+  });
+});
+
 api('apps').then(function(r){
   var box = document.getElementById('apps');
   (r.apps || []).forEach(function(a){
@@ -226,7 +302,14 @@ api('apps').then(function(r){
     var img = document.createElement('img'); img.src = '/' + T + '/icon/' + a.pkg; img.alt = ''; img.loading = 'lazy';
     var s = document.createElement('span'); s.textContent = a.label;
     b.appendChild(img); b.appendChild(s);
-    b.onclick = function(){ buzz(); api('launch?pkg=' + encodeURIComponent(a.pkg)); };
+    // toque = abrir; segurar meio segundo = menu
+    var hold = null, held = false;
+    function down(){ held = false; hold = setTimeout(function(){ held = true; openSheet(a); }, 500); }
+    function up(){ if (hold) { clearTimeout(hold); hold = null; } }
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+    b.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    b.onclick = function(){ if (held) { held = false; return; } api('launch?pkg=' + encodeURIComponent(a.pkg)); };
     box.appendChild(b);
   });
 });

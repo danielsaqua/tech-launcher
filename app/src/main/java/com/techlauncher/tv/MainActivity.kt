@@ -159,6 +159,10 @@ fun LauncherApp(state: UiState, resumeTick: Int) {
         }
     }
 
+    // Favoritos mudados pelo celular
+    val favTick = RemoteEvents.favoritesTick.intValue
+    LaunchedEffect(favTick) { if (favTick > 0) state.reloadFavorites() }
+
     // Foto enviada pelo celular vira o papel de parede
     val sentWallpaper = RemoteEvents.wallpaper.value
     LaunchedEffect(sentWallpaper) {

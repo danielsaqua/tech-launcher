@@ -37,6 +37,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VC }}
-          name: Tech Launcher build ${{ env.VC }}
+          name: Saquá Launcher build ${{ env.VC }}
           files: app/build/outputs/apk/release/app-release.apk
           make_latest: true

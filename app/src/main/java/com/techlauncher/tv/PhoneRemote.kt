@@ -285,6 +285,14 @@ object PhoneRemote {
                 onMain { AppRepository.launch(svc, pkg) }
                 return ok.toString()
             }
+            "appinfo" -> {
+                val pkg = q["pkg"] ?: return JSONObject().put("ok", false).toString()
+                return appInfo(svc, pkg).toString()
+            }
+            "appaction" -> {
+                val pkg = q["pkg"] ?: return JSONObject().put("ok", false).toString()
+                return appAction(svc, pkg, q["a"] ?: "").toString()
+            }
             "status" -> {
                 val kb = TvKeyboardService.instance
                 return JSONObject().put("ok", true).put("typing", kb?.canType() == true)
@@ -307,6 +315,95 @@ object PhoneRemote {
             )
             wl.acquire(3000)
         }
+    }
+
+    // ---------------------------------------------------------------- menu de um app (segurar no celular)
+
+    private fun mb(bytes: Long): String = when {
+        bytes >= 1_073_741_824L -> String.format(java.util.Locale("pt", "BR"), "%.1f GB", bytes / 1_073_741_824.0)
+        bytes >= 1_048_576L -> String.format(java.util.Locale("pt", "BR"), "%.0f MB", bytes / 1_048_576.0)
+        else -> String.format(java.util.Locale("pt", "BR"), "%.0f KB", bytes / 1024.0)
+    }
+
+    private fun appInfo(svc: KeyMapService, pkg: String): JSONObject {
+        val pm = svc.packageManager
+        val o = JSONObject().put("ok", true).put("pkg", pkg)
+        try {
+            val ai = pm.getApplicationInfo(pkg, 0)
+            val pi = pm.getPackageInfo(pkg, 0)
+            o.put("label", pm.getApplicationLabel(ai).toString())
+            o.put("version", pi.versionName ?: "")
+            val system = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
+                (ai.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+            o.put("system", system)
+            o.put("fav", pkg in Prefs(svc).favorites)
+            try {
+                val ssm = svc.getSystemService(android.app.usage.StorageStatsManager::class.java)
+                val st = ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle())
+                o.put("sizes", "App ${mb(st.appBytes)} · Dados ${mb((st.dataBytes - st.cacheBytes).coerceAtLeast(0))} · Cache ${mb(st.cacheBytes)}")
+            } catch (e: Exception) {
+                o.put("sizes", "")
+            }
+        } catch (e: Exception) {
+            o.put("ok", false)
+        }
+        return o
+    }
+
+    private fun appAction(svc: KeyMapService, pkg: String, action: String): JSONObject {
+        val res = JSONObject().put("ok", true)
+        when (action) {
+            "open" -> onMain { AppRepository.launch(svc, pkg) }
+            "close" -> {
+                onMain {
+                    svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                    main.postDelayed({
+                        try { svc.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) } catch (e: Exception) {}
+                    }, 700)
+                }
+                res.put("msg", "App fechado.")
+            }
+            "details", "cache", "data" -> {
+                onMain {
+                    svc.startActivity(
+                        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                res.put(
+                    "msg",
+                    when (action) {
+                        "cache" -> "Abri o app na TV: escolha \"Limpar cache\" com o controle."
+                        "data" -> "Abri o app na TV: escolha \"Limpar dados\" e confirme com o controle."
+                        else -> "Abri os detalhes do app na TV."
+                    },
+                )
+            }
+            "uninstall" -> {
+                onMain {
+                    svc.startActivity(
+                        Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                res.put("msg", "Confirme a desinstalação na TV.")
+            }
+            "fav" -> {
+                val p = Prefs(svc)
+                val list = p.favorites
+                if (pkg in list) {
+                    p.favorites = list - pkg
+                    res.put("msg", "Removido dos favoritos.").put("fav", false)
+                } else if (list.size >= MAX_FAVORITES) {
+                    res.put("ok", false).put("msg", "Limite de $MAX_FAVORITES favoritos.")
+                } else {
+                    p.favorites = list + pkg
+                    res.put("msg", "Adicionado aos favoritos.").put("fav", true)
+                }
+                onMain { RemoteEvents.favoritesTick.intValue++ }
+            }
+            else -> res.put("ok", false)
+        }
+        return res
     }
 
     /** Setas e OK do celular viram as setas da TV (Android 13+). */

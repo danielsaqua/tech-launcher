@@ -167,6 +167,7 @@ object AutoSetup {
             "appops set com.techlauncher.tv SYSTEM_ALERT_WINDOW allow; " +
             "appops set com.techlauncher.tv REQUEST_INSTALL_PACKAGES allow; " +
             "appops set com.techlauncher.tv MANAGE_EXTERNAL_STORAGE allow; " +
+            "appops set com.techlauncher.tv GET_USAGE_STATS allow; " +
             "pm grant com.techlauncher.tv android.permission.READ_MEDIA_IMAGES"
 
     data class Check(val label: String, val ok: Boolean)

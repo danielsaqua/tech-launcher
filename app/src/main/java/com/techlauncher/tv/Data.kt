@@ -25,6 +25,8 @@ const val ACCENT_AUTO = -1
 /** Avisos vindos do controle pelo celular (servidor roda fora da tela). */
 object RemoteEvents {
     val wallpaper = androidx.compose.runtime.mutableStateOf<String?>(null)
+    /** aumenta quando o celular muda os favoritos */
+    val favoritesTick = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 val ACCENTS = listOf(
@@ -164,6 +166,7 @@ class UiState(val prefs: Prefs) {
     var editFolder by mutableStateOf<String?>(null)
 
     fun updateFavorites(v: List<String>) { favorites = v; prefs.favorites = v }
+    fun reloadFavorites() { favorites = prefs.favorites }
     /** Tira se já for favorito; senão adiciona no fim (primeira linha até 6, depois a segunda linha, até 8). */
     fun toggleFavorite(pkg: String): Boolean {
         if (pkg in favorites) {
